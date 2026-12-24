@@ -36,6 +36,7 @@ if you prefer */
 #include "cube.h"
 #include "wedge.h"
 #include "outdoor_terrain.h"
+#include "outdoor_vegetation.h"
 
 /* Define buffer object indices */
 GLuint elementbuffer;
@@ -79,6 +80,7 @@ Sphere aSphere;
 Cube aCube;
 Wedge aWedge;
 OutdoorTerrain aTerrain;
+OutdoorVegetation aVegetation;
 bool outdoorPreview = false;
 
 using namespace std;
@@ -139,6 +141,7 @@ void init(GLWrapper *glw)
 	aCube.makeCube();
 	aWedge.makeWedge();
 	aTerrain.initialiseGL();
+	aVegetation.generate(aTerrain, aTerrain.seed());
 	cout << "Outdoor terrain seed: " << aTerrain.seed() << endl;
 }
 
@@ -217,6 +220,41 @@ void display()
 		glUniform1ui(colourmodeID, 1);
 		glUniform1ui(attenuationmodeID, 0);
 		aTerrain.draw();
+
+		const auto drawOutdoorCube = [&](const mat4& transform)
+		{
+			const mat3 normals = transpose(inverse(mat3(outdoorView * transform)));
+			glUniformMatrix4fv(modelID, 1, GL_FALSE, value_ptr(transform));
+			glUniformMatrix3fv(normalmatrixID, 1, GL_FALSE, value_ptr(normals));
+			aCube.drawCube(drawmode);
+		};
+
+		for (const PlantInstance& plant : aVegetation.instances())
+		{
+			const mat4 base = rotate(
+				translate(outdoorModel, plant.position),
+				plant.rotationY, vec3(0.0f, 1.0f, 0.0f));
+			const float s = plant.scale;
+
+			if (plant.kind == PlantKind::Tree)
+			{
+				drawOutdoorCube(scale(translate(base, vec3(0.0f, 0.75f * s, 0.0f)),
+					vec3(0.28f * s, 1.5f * s, 0.28f * s)));
+				drawOutdoorCube(scale(translate(base, vec3(0.0f, 2.1f * s, 0.0f)),
+					vec3(1.45f * s, 1.1f * s, 1.45f * s)));
+			}
+			else if (plant.kind == PlantKind::Bush)
+			{
+				drawOutdoorCube(scale(translate(base, vec3(0.0f, 0.35f * s, 0.0f)),
+					vec3(1.1f * s, 0.7f * s, 1.1f * s)));
+			}
+			else
+			{
+				drawOutdoorCube(scale(translate(base, vec3(0.0f, 0.25f * s, 0.0f)),
+					vec3(0.18f * s, 0.5f * s, 0.18f * s)));
+			}
+		}
+
 		glUniform1ui(colourmodeID, colourmode);
 		glUniform1ui(attenuationmodeID, attenuationmode);
 		glUseProgram(0);
@@ -367,7 +405,9 @@ static void keyCallback(GLFWwindow* window, int key, int s, int action, int mods
 		case GLFW_KEY_R:
 			if (outdoorPreview)
 			{
-				cout << "Outdoor terrain seed: " << aTerrain.regenerate() << endl;
+				const std::uint32_t newSeed = aTerrain.regenerate();
+				aVegetation.generate(aTerrain, newSeed);
+				cout << "Outdoor terrain seed: " << newSeed << endl;
 			}
 			break;
 		}

@@ -42,12 +42,8 @@ OutdoorTerrain::OutdoorTerrain()
 
 OutdoorTerrain::~OutdoorTerrain()
 {
-	if (glInitialised_)
-	{
-		glDeleteBuffers(1, &indexBuffer_);
-		glDeleteBuffers(1, &vertexBuffer_);
-		glDeleteVertexArrays(1, &vao_);
-	}
+	// GLWrapper destroys the context inside eventLoop before global objects are
+	// destroyed. The context therefore owns cleanup for these small buffers.
 }
 
 std::uint32_t OutdoorTerrain::regenerate(std::uint32_t seed)
