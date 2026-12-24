@@ -35,6 +35,7 @@ if you prefer */
 #include "sphere.h"
 #include "cube.h"
 #include "wedge.h"
+#include "outdoor_terrain.h"
 
 /* Define buffer object indices */
 GLuint elementbuffer;
@@ -77,6 +78,8 @@ GLuint numspherevertices;
 Sphere aSphere;
 Cube aCube;
 Wedge aWedge;
+OutdoorTerrain aTerrain;
+bool outdoorPreview = false;
 
 using namespace std;
 using namespace glm;
@@ -135,6 +138,8 @@ void init(GLWrapper *glw)
 	aSphere.makeSphere(numlats, numlongs);
 	aCube.makeCube();
 	aWedge.makeWedge();
+	aTerrain.initialiseGL();
+	cout << "Outdoor terrain seed: " << aTerrain.seed() << endl;
 }
 
 /* Called to update the display. Note that this function is called in the event loop in the wrapper
@@ -165,7 +170,7 @@ void display()
 	mat3 normalmatrix;
 
 	// Projection matrix : 45? Field of View, 4:3 ratio, display range : 0.1 unit <-> 100 units
-	mat4 projection = perspective(radians(30.0f), aspect_ratio, 0.1f, 100.0f);
+	mat4 projection = perspective(radians(30.0f), aspect_ratio, 0.1f, 300.0f);
 
 	// Camera matrix
 	mat4 view = lookAt(
@@ -189,6 +194,34 @@ void display()
 	glUniformMatrix4fv(viewID, 1, GL_FALSE, &view[0][0]);
 	glUniformMatrix4fv(projectionID, 1, GL_FALSE, &projection[0][0]);
 	glUniform4fv(lightposID, 1, value_ptr(lightpos));
+
+	// Assignment 2 preview. Press O to switch between the workcell and the
+	// generated outdoor terrain without removing the Assignment 1 scene.
+	if (outdoorPreview)
+	{
+		const mat4 outdoorView = lookAt(
+			vec3(24.0f, 18.0f, 24.0f),
+			vec3(0.0f, 0.0f, 0.0f),
+			vec3(0.0f, 1.0f, 0.0f));
+		const mat4 outdoorProjection = perspective(
+			radians(42.0f), aspect_ratio, 0.1f, 300.0f);
+		const vec4 outdoorLight = outdoorView * vec4(18.0f, 24.0f, 12.0f, 1.0f);
+		const mat4 outdoorModel(1.0f);
+		const mat3 outdoorNormals = transpose(inverse(mat3(outdoorView * outdoorModel)));
+
+		glUniformMatrix4fv(viewID, 1, GL_FALSE, value_ptr(outdoorView));
+		glUniformMatrix4fv(projectionID, 1, GL_FALSE, value_ptr(outdoorProjection));
+		glUniform4fv(lightposID, 1, value_ptr(outdoorLight));
+		glUniformMatrix4fv(modelID, 1, GL_FALSE, value_ptr(outdoorModel));
+		glUniformMatrix3fv(normalmatrixID, 1, GL_FALSE, value_ptr(outdoorNormals));
+		glUniform1ui(colourmodeID, 1);
+		glUniform1ui(attenuationmodeID, 0);
+		aTerrain.draw();
+		glUniform1ui(colourmodeID, colourmode);
+		glUniform1ui(attenuationmodeID, attenuationmode);
+		glUseProgram(0);
+		return;
+	}
 
 	/* Draw a small sphere in the lightsource position to visually represent the light source */
 	model.push(model.top());
@@ -327,6 +360,16 @@ static void keyCallback(GLFWwindow* window, int key, int s, int action, int mods
 			animationDirection = -animationDirection;
 			cout << "Animation direction: " << (animationDirection > 0 ? "forward" : "reverse") << endl;
 			break;
+		case GLFW_KEY_O:
+			outdoorPreview = !outdoorPreview;
+			cout << "Outdoor preview: " << (outdoorPreview ? "on" : "off") << endl;
+			break;
+		case GLFW_KEY_R:
+			if (outdoorPreview)
+			{
+				cout << "Outdoor terrain seed: " << aTerrain.regenerate() << endl;
+			}
+			break;
 		}
 	}
 
@@ -410,7 +453,7 @@ int main(int argc, char* argv[])
 	     << "Light: A/D left/right, W/S up/down, Q/E depth\n"
 	     << "Camera: arrows orbit, Page Up/Down zoom, Home reset camera and light\n"
 	     << "Animation: =/+ faster, - slower, F reverse, Space pause/resume\n"
-	     << "M colour mode, period light falloff, comma render mode, Esc exit" << endl;
+	     << "M colour mode, period light falloff, comma render mode, O outdoor preview, R new terrain, Esc exit" << endl;
 	lastFrameTime = glfwGetTime();
 	glw->eventLoop();
 
