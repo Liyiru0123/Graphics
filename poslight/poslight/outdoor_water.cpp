@@ -35,12 +35,14 @@ void OutdoorWater::regenerate(const OutdoorTerrain& terrain)
 		const float nextX = riverCenterX(std::min(90.0f, z + 1.0f));
 		const glm::vec3 tangent(nextX - x, 0.0f, 1.0f);
 		const glm::vec3 side = glm::normalize(glm::cross(glm::vec3(0.0f, 1.0f, 0.0f), tangent));
-		const float halfWidth = 1.55f + 0.38f *
-			(0.5f + 0.5f * std::sin(z * 0.075f + 1.4f));
-		const float leftX = x - side.x * halfWidth;
-		const float leftZ = z - side.z * halfWidth;
-		const float rightX = x + side.x * halfWidth;
-		const float rightZ = z + side.z * halfWidth;
+		const float leftWidth = 1.25f + 0.32f * std::sin(z * 0.085f + 0.6f)
+			+ 0.16f * std::sin(z * 0.21f);
+		const float rightWidth = 1.55f + 0.42f * std::sin(z * 0.067f + 2.1f)
+			+ 0.12f * std::sin(z * 0.18f + 0.4f);
+		const float leftX = x - side.x * leftWidth;
+		const float leftZ = z - side.z * leftWidth;
+		const float rightX = x + side.x * rightWidth;
+		const float rightZ = z + side.z * rightWidth;
 		const float leftY = terrain.getGroundHeight(leftX, leftZ) + 0.10f;
 		const float rightY = terrain.getGroundHeight(rightX, rightZ) + 0.10f;
 		const float v = static_cast<float>(segment) * 0.18f;
@@ -56,16 +58,18 @@ void OutdoorWater::regenerate(const OutdoorTerrain& terrain)
 				0.46f * waterTone, 1.0f),
 			glm::vec3(0.0f, 1.0f, 0.0f), glm::vec2(1.0f, v) });
 
-		const float outerWidth = halfWidth + bankWidth;
-		const float outerLeftX = x - side.x * outerWidth;
-		const float outerLeftZ = z - side.z * outerWidth;
-		const float outerRightX = x + side.x * outerWidth;
-		const float outerRightZ = z + side.z * outerWidth;
-		const float innerBankWidth = halfWidth + 0.12f;
-		const float innerLeftX = x - side.x * innerBankWidth;
-		const float innerLeftZ = z - side.z * innerBankWidth;
-		const float innerRightX = x + side.x * innerBankWidth;
-		const float innerRightZ = z + side.z * innerBankWidth;
+		const float outerLeftWidth = leftWidth + bankWidth;
+		const float outerRightWidth = rightWidth + bankWidth;
+		const float outerLeftX = x - side.x * outerLeftWidth;
+		const float outerLeftZ = z - side.z * outerLeftWidth;
+		const float outerRightX = x + side.x * outerRightWidth;
+		const float outerRightZ = z + side.z * outerRightWidth;
+		const float innerLeftWidth = leftWidth + 0.12f;
+		const float innerRightWidth = rightWidth + 0.12f;
+		const float innerLeftX = x - side.x * innerLeftWidth;
+		const float innerLeftZ = z - side.z * innerLeftWidth;
+		const float innerRightX = x + side.x * innerRightWidth;
+		const float innerRightZ = z + side.z * innerRightWidth;
 		const float bankLeftY = terrain.getGroundHeight(outerLeftX, outerLeftZ) + 0.075f;
 		const float bankRightY = terrain.getGroundHeight(outerRightX, outerRightZ) + 0.075f;
 		const float innerLeftY = terrain.getGroundHeight(innerLeftX, innerLeftZ) + 0.055f;
@@ -184,11 +188,8 @@ void OutdoorWater::rebuildTexture()
 void OutdoorWater::draw(GLuint texturemodeID) const
 {
 	if (!glInitialised_ || vertexCount_ == 0) return;
-	glUniform1ui(texturemodeID, 0u);
-	glBindVertexArray(bankVao_);
-	const GLsizei bankStripCount = bankVertexCount_ / 2;
-	glDrawArrays(GL_TRIANGLE_STRIP, 0, bankStripCount);
-	glDrawArrays(GL_TRIANGLE_STRIP, bankStripCount, bankStripCount);
+	// The terrain now supplies the recessed river banks. Drawing the old
+	// detached bank ribbons made the stream read as a painted road.
 	glUniform1ui(texturemodeID, 2u);
 	glBindVertexArray(vao_);
 	glActiveTexture(GL_TEXTURE0);

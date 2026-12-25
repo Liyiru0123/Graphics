@@ -199,9 +199,12 @@ float OutdoorTerrain::sampleRawHeight(float x, float z) const
 	const float ridgeProfile = 0.5f + 0.5f * std::sin(x * 0.105f
 		+ noiseSeed_ * 0.0000017f);
 	const float distantRidge = ridgeBand * (3.0f + 17.0f * ridgeProfile * ridgeProfile);
+	const float riverDistance = std::abs(x - riverCenterX(z));
+	const float riverCut = (1.0f - smoothStep(riverDistance / 5.5f)) *
+		(0.52f + 0.10f * std::sin(z * 0.085f + 0.7f));
 	return cabinFloorY_ + meadow + mountains *
 		(1.8f * broad + 16.0f * mountainRidge + 1.2f * hills)
-		+ distantRidge;
+		+ distantRidge - riverCut;
 }
 
 float OutdoorTerrain::sampleHeight(float x, float z) const
