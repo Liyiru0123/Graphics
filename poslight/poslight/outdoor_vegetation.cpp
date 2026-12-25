@@ -84,6 +84,65 @@ std::vector<float> makeLowPolyEllipsoid(const glm::vec3& radii, int rings,
 	}
 	return vertices;
 }
+
+// A single, slightly irregular crown reads more naturally than several
+// overlapping spheres.  The ring radii vary gently around the crown so the
+// silhouette remains low-poly while avoiding a perfect geometric ball.
+std::vector<float> makeTreeCanopy(const glm::vec4& colour)
+{
+	struct Ring { float y; float rx; float rz; };
+	const Ring rings[] = {
+		{ -1.02f, 0.18f, 0.16f },
+		{ -0.76f, 0.58f, 0.52f },
+		{ -0.30f, 0.88f, 0.78f },
+		{  0.22f, 0.98f, 0.84f },
+		{  0.66f, 0.72f, 0.62f },
+		{  0.94f, 0.30f, 0.26f }
+	};
+	constexpr int segments = 9;
+	std::vector<float> vertices;
+	for (int ring = 0; ring < 5; ++ring)
+	{
+		for (int segment = 0; segment < segments; ++segment)
+		{
+			const float a0 = 2.0f * Pi * static_cast<float>(segment) / segments
+				+ 0.09f * static_cast<float>(ring);
+			const float a1 = 2.0f * Pi * static_cast<float>(segment + 1) / segments
+				+ 0.09f * static_cast<float>(ring + 1);
+			auto point = [&](const Ring& r, float angle)
+			{
+				const float wobble = 0.94f + 0.07f *
+					std::sin(angle * 2.0f + static_cast<float>(ring) * 0.8f);
+				return glm::vec3(r.rx * wobble * std::cos(angle), r.y,
+					r.rz * wobble * std::sin(angle));
+			};
+			const glm::vec3 a = point(rings[ring], a0);
+			const glm::vec3 b = point(rings[ring], a1);
+			const glm::vec3 c = point(rings[ring + 1], a1);
+			const glm::vec3 d = point(rings[ring + 1], a0);
+			addTriangle(vertices, a, b, c, colour);
+			addTriangle(vertices, a, c, d, colour);
+		}
+	}
+	const glm::vec3 bottom(0.0f, rings[0].y, 0.0f);
+	const glm::vec3 top(0.0f, rings[5].y, 0.0f);
+	for (int segment = 0; segment < segments; ++segment)
+	{
+		const float a0 = 2.0f * Pi * static_cast<float>(segment) / segments;
+		const float a1 = 2.0f * Pi * static_cast<float>(segment + 1) / segments;
+		const glm::vec3 p0 = glm::vec3(rings[0].rx * std::cos(a0), rings[0].y,
+			rings[0].rz * std::sin(a0));
+		const glm::vec3 p1 = glm::vec3(rings[0].rx * std::cos(a1), rings[0].y,
+			rings[0].rz * std::sin(a1));
+		const glm::vec3 q0 = glm::vec3(rings[5].rx * std::cos(a0), rings[5].y,
+			rings[5].rz * std::sin(a0));
+		const glm::vec3 q1 = glm::vec3(rings[5].rx * std::cos(a1), rings[5].y,
+			rings[5].rz * std::sin(a1));
+		addTriangle(vertices, bottom, p1, p0, colour);
+		addTriangle(vertices, top, q0, q1, colour);
+	}
+	return vertices;
+}
 }
 
 std::uint32_t OutdoorVegetation::generate(const OutdoorTerrain& terrain, std::uint32_t seed)
@@ -214,8 +273,7 @@ void OutdoorVegetation::initialiseGL()
 		glm::vec4(0.30f, 0.14f, 0.05f, 1.0f)));
 	createMesh(stemMesh_, makeCylinder(0.10f, 1.0f, 6,
 		glm::vec4(0.16f, 0.48f, 0.08f, 1.0f)));
-	createMesh(canopyMesh_, makeLowPolyEllipsoid(glm::vec3(0.9f, 1.0f, 0.9f), 4, 8,
-		glm::vec4(0.08f, 0.38f, 0.06f, 1.0f)));
+	createMesh(canopyMesh_, makeTreeCanopy(glm::vec4(0.08f, 0.38f, 0.06f, 1.0f)));
 	createMesh(bushMesh_, makeLowPolyEllipsoid(glm::vec3(0.82f, 0.58f, 0.82f), 4, 10,
 		glm::vec4(0.14f, 0.45f, 0.07f, 1.0f)));
 	createMesh(flowerMesh_, makeLowPolyEllipsoid(glm::vec3(0.24f, 0.16f, 0.24f), 3, 8,
@@ -271,19 +329,11 @@ void OutdoorVegetation::drawPlant(const PlantInstance& plant, const glm::mat4& v
 		drawMesh(trunkMesh_, glm::scale(glm::rotate(glm::translate(base,
 			glm::vec3(0.0f, 0.98f * s, 0.0f)), 0.48f, branchAxis),
 			glm::vec3(0.07f * s, 0.68f * s, 0.07f * s)));
-		setTint(glm::vec3(0.78f + 0.22f * tone, 0.88f + 0.20f * tone,
-			0.58f + 0.22f * tone));
-		drawMesh(canopyMesh_, glm::scale(glm::translate(base, glm::vec3(0.0f, 1.58f * s, 0.0f)),
-			glm::vec3(0.72f * s, 0.84f * s, 0.72f * s)));
+		setTint(glm::vec3(0.56f + 0.16f * tone, 0.72f + 0.14f * tone,
+			0.38f + 0.10f * tone));
 		drawMesh(canopyMesh_, glm::scale(glm::translate(base,
-			glm::vec3(0.46f * s, 1.88f * s, 0.12f * s)),
-			glm::vec3(0.52f * s, 0.64f * s, 0.52f * s)));
-		drawMesh(canopyMesh_, glm::scale(glm::translate(base,
-			glm::vec3(-0.44f * s, 1.76f * s, -0.10f * s)),
-			glm::vec3(0.58f * s, 0.70f * s, 0.58f * s)));
-		drawMesh(canopyMesh_, glm::scale(glm::translate(base,
-			glm::vec3(0.05f * s, 2.15f * s, -0.18f * s)),
-			glm::vec3(0.40f * s, 0.52f * s, 0.40f * s)));
+			glm::vec3(0.0f, 1.72f * s, 0.0f)),
+			glm::vec3(0.88f * s, 0.98f * s, 0.88f * s)));
 	}
 	else if (plant.kind == PlantKind::Bush)
 	{
