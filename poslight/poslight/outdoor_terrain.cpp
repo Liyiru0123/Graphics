@@ -265,11 +265,10 @@ void OutdoorTerrain::rebuildMesh()
 
 			const glm::vec2 texcoord(x * 0.06f, z * 0.06f);
 			glm::vec4 colour = colourForVertex(height, normal);
-			// Tint the approach to the door as a compact dirt path. The blend
-			// follows the same rectangle used to flatten the terrain, so the path
-			// remains aligned with the shared cabin layout.
-			const float pathBlend = rectangleBlend(x, z, -32.0f, -5.0f,
-				-5.0f, 5.0f, 12.0f);
+			// Keep the terrain platform broad, but colour only a compact strip as
+			// the visible dirt path so the whole meadow does not turn brown.
+			const float pathBlend = rectangleBlend(x, z, -30.0f, -5.0f,
+				-2.4f, 2.4f, 2.0f);
 			const glm::vec4 pathColour(0.38f, 0.27f, 0.14f, 1.0f);
 			colour = colour * (1.0f - pathBlend) + pathColour * pathBlend;
 			// Store the path mask in alpha. The shader uses it to keep the dirt
