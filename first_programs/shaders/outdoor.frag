@@ -16,6 +16,7 @@ uniform float fogdensity;
 uniform vec3 fogcolor;
 uniform vec3 objectTint;
 uniform sampler2D terrainTexture;
+uniform float time;
 
 void main()
 {
@@ -34,11 +35,21 @@ void main()
 	}
 	else if (materialMode == 1u)
 	{
-		vec3 waterDetail = texture(terrainTexture, vTexcoord * 1.8).rgb;
-		albedo = mix(vec3(0.018, 0.18, 0.28),
-			vec3(0.035, 0.38, 0.50), waterDetail.g);
-		roughness = 0.20;
-		specularStrength = 0.72;
+		/* Two oblique wave trains and a smaller cross-current create a
+		   continuous river flow without the visible tiled stripes from a
+		   single scrolling texture. */
+		vec2 waterPosition = vWorldPosition.xz;
+		float flowPhase = dot(waterPosition, vec2(0.18, 1.0)) * 1.35
+			+ time * 0.72;
+		float crossPhase = dot(waterPosition, vec2(1.0, -0.20)) * 0.52;
+		float waveA = sin(flowPhase + 0.65 * sin(crossPhase));
+		float waveB = sin(flowPhase * 1.85 + 0.85 * cos(crossPhase * 1.45)
+			- time * 0.24);
+		float ripple = 0.5 + 0.5 * (0.72 * waveA + 0.28 * waveB);
+		albedo = mix(vec3(0.012, 0.16, 0.25),
+			vec3(0.028, 0.30, 0.43), 0.35 + ripple * 0.45);
+		roughness = 0.28;
+		specularStrength = 0.22;
 	}
 	else
 	{
@@ -49,9 +60,15 @@ void main()
 	vec3 N = normalize(vNormal);
 	if (materialMode == 1u)
 	{
-		vec3 ripple = texture(terrainTexture, vTexcoord * 3.2).rgb - 0.5;
-		N = normalize(N + vec3(ripple.r * 0.22, ripple.g * 0.08,
-			ripple.b * 0.22));
+		vec2 waterPosition = vWorldPosition.xz;
+		float flowPhase = dot(waterPosition, vec2(0.18, 1.0)) * 1.35
+			+ time * 0.72;
+		float crossPhase = dot(waterPosition, vec2(1.0, -0.20)) * 0.52;
+		float slopeX = 0.72 * cos(flowPhase + 0.65 * sin(crossPhase))
+			* (0.18 - 0.65 * 0.52 * cos(crossPhase));
+		float slopeZ = 0.72 * cos(flowPhase + 0.65 * sin(crossPhase))
+			* (1.0 + 0.65 * -0.20 * cos(crossPhase));
+		N = normalize(N + vec3(slopeX * 0.020, 0.0, slopeZ * 0.020));
 	}
 	vec3 L = normalize(lightpos.xyz - vViewPosition);
 	vec3 V = normalize(-vViewPosition);
@@ -60,6 +77,11 @@ void main()
 	float shininess = mix(64.0, 18.0, roughness);
 	float specularFactor = pow(max(dot(N, H), 0.0), shininess)
 		* specularStrength;
+	if (materialMode == 1u)
+	{
+		float fresnel = pow(1.0 - max(dot(N, V), 0.0), 3.0);
+		specularFactor *= 0.65 + fresnel * 1.2;
+	}
 
 	vec3 ambient = albedo * (0.18 + 0.12 * (1.0 - roughness));
 	vec3 lit = ambient + albedo * (0.42 + 0.58 * diffuseFactor)
