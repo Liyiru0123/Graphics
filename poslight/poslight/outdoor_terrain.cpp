@@ -33,6 +33,12 @@ namespace
 		if (outsideDistance <= 0.0f) return 1.0f;
 		return 1.0f - smoothStep(outsideDistance / blendDistance);
 	}
+
+	float riverCenterX(float z)
+	{
+		return 35.0f + 7.0f * std::sin(z * 0.045f)
+			+ 2.5f * std::sin(z * 0.13f + 1.1f);
+	}
 }
 
 OutdoorTerrain::OutdoorTerrain()
@@ -179,12 +185,26 @@ float OutdoorTerrain::sampleRawHeight(float x, float z) const
 	const float detail = valueNoise(x * 0.16f, z * 0.16f);
 	const float mountainRidge = std::pow(std::max(0.0f, broad - 0.48f) * 2.0f, 1.7f);
 	const float distance = std::sqrt(x * x + z * z);
-	// Centre meadow undulations around the floor, reserving ridges for the skyline.
-	const float meadow = 0.8f * (broad - 0.5f) + 0.55f * (hills - 0.5f) + 0.15f * (detail - 0.5f);
+	// Centre meadow undulations around the floor, reserving stronger relief for
+	// the middle distance and the skyline.
+	const float meadow = 1.15f * (broad - 0.5f) + 0.75f * (hills - 0.5f)
+		+ 0.20f * (detail - 0.5f);
 	// Bring the skyline into the player's walking range while leaving the
 	// cabin platform and the end of the doorway path in the meadow.
-	const float mountains = smoothStep((distance - 30.0f) / 32.0f);
-	return cabinFloorY_ + meadow + mountains * (1.5f * broad + 7.5f * mountainRidge + hills);
+	const float mountains = smoothStep((distance - 28.0f) / 34.0f);
+	// Add a deliberate far ridge behind the cabin. The broad noise keeps its
+	// height varied while the sinusoidal profile gives the skyline a few clear
+	// peaks that remain visible from the meadow.
+	const float ridgeBand = std::exp(-((z + 78.0f) * (z + 78.0f)) / 720.0f);
+	const float ridgeProfile = 0.5f + 0.5f * std::sin(x * 0.105f
+		+ noiseSeed_ * 0.0000017f);
+	const float distantRidge = ridgeBand * (3.0f + 17.0f * ridgeProfile * ridgeProfile);
+	const float riverDistance = std::abs(x - riverCenterX(z));
+	const float riverCut = (1.0f - smoothStep(riverDistance / 5.5f)) *
+		(0.52f + 0.10f * std::sin(z * 0.085f + 0.7f));
+	return cabinFloorY_ + meadow + mountains *
+		(1.8f * broad + 16.0f * mountainRidge + 1.2f * hills)
+		+ distantRidge - riverCut;
 }
 
 float OutdoorTerrain::sampleHeight(float x, float z) const
@@ -220,20 +240,34 @@ float OutdoorTerrain::latticeValue(int x, int z) const
 float OutdoorTerrain::flatAreaBlend(float x, float z) const
 {
 	// The cabin is centred at the origin. The left-hand door is at -X.
-	const float cabin = rectangleBlend(x, z, -14.0f, 14.0f, -13.0f, 13.0f, 18.0f);
-	const float path = rectangleBlend(x, z, -32.0f, -5.0f, -5.0f, 5.0f, 12.0f);
+	const float cabin = rectangleBlend(x, z, -14.0f, 14.0f, -13.0f, 13.0f, 14.0f);
+	const float path = rectangleBlend(x, z, -32.0f, -5.0f, -5.0f, 5.0f, 10.0f);
 	return std::max(cabin, path);
 }
 
-glm::vec4 OutdoorTerrain::colourForVertex(float height, const glm::vec3& normal) const
+glm::vec4 OutdoorTerrain::colourForVertex(float x, float z, float height,
+	const glm::vec3& normal) const
 {
 	const float slope = 1.0f - clamp01(normal.y);
-	const glm::vec4 grass(0.16f, 0.42f, 0.12f, 1.0f);
-	const glm::vec4 highGrass(0.28f, 0.53f, 0.16f, 1.0f);
-	const glm::vec4 rock(0.34f, 0.32f, 0.28f, 1.0f);
+	const glm::vec4 grass(0.12f, 0.32f, 0.09f, 1.0f);
+	const glm::vec4 meadow(0.20f, 0.46f, 0.13f, 1.0f);
+	const glm::vec4 dryGrass(0.34f, 0.40f, 0.16f, 1.0f);
+	const glm::vec4 rock(0.34f, 0.32f, 0.27f, 1.0f);
+	const glm::vec4 highRock(0.40f, 0.39f, 0.34f, 1.0f);
 	const float heightMix = smoothStep((height - 5.0f) / 7.0f);
 	const float slopeMix = smoothStep((slope - 0.18f) / 0.35f);
-	const glm::vec4 colour = grass * (1.0f - heightMix) + highGrass * heightMix;
+	const float broadVariation = 0.5f + 0.5f * std::sin(x * 0.045f
+		+ z * 0.032f + noiseSeed_ * 0.000002f);
+	const float dryMix = smoothStep((broadVariation - 0.48f) / 0.42f) * 0.34f;
+	const float riverDistance = std::abs(x - riverCenterX(z));
+	const float riverMeadowMix = 1.0f - smoothStep(riverDistance / 10.0f);
+	glm::vec4 colour = grass * (1.0f - heightMix) + meadow * heightMix;
+	colour = colour * (1.0f - dryMix) + dryGrass * dryMix;
+	colour = colour * (1.0f - riverMeadowMix * 0.20f)
+		+ meadow * (riverMeadowMix * 0.20f);
+	const float mountainRockMix = smoothStep((height - 9.0f) / 6.0f);
+	colour = colour * (1.0f - mountainRockMix * 0.38f)
+		+ highRock * (mountainRockMix * 0.38f);
 	return colour * (1.0f - slopeMix) + rock * slopeMix;
 }
 
@@ -264,7 +298,7 @@ void OutdoorTerrain::rebuildMesh()
 				heightBack - heightFront));
 
 			const glm::vec2 texcoord(x * 0.06f, z * 0.06f);
-			glm::vec4 colour = colourForVertex(height, normal);
+			glm::vec4 colour = colourForVertex(x, z, height, normal);
 			vertices_.push_back({ glm::vec3(x, height, z), colour, normal, texcoord });
 		}
 	}

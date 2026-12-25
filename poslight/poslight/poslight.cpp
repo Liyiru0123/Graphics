@@ -43,6 +43,7 @@ if you prefer */
 GLuint elementbuffer;
 
 GLuint program;		/* Identifier for the shader prgoram */
+GLuint outdoorProgram = 0;	/* Separate per-fragment material program for the Assignment 2 scene */
 GLuint vao;			/* Vertex array (Containor) object. This is the index of the VAO that will be the container for
 					   our buffer objects */
 
@@ -71,8 +72,16 @@ static float cameraDistance = 4.0f;
 /* Uniforms*/
 GLuint modelID, viewID, projectionID, lightposID, normalmatrixID;
 GLuint colourmodeID, emitmodeID, attenuationmodeID;
-GLuint fogmodeID, fogdensityID, fogcolorID, texturemodeID, terrainTextureID;
+GLuint fogmodeID, fogdensityID, fogcolorID, texturemodeID, terrainTextureID, tintID;
 GLuint textureOffsetID;
+
+/* Uniforms for the outdoor material program.  Keeping these separate from the
+   original workcell program lets the indoor scene retain its reference shader. */
+GLuint outdoorModelID, outdoorViewID, outdoorProjectionID;
+GLuint outdoorLightposID, outdoorNormalmatrixID;
+GLuint outdoorFogmodeID, outdoorFogdensityID, outdoorFogcolorID;
+GLuint outdoorTexturemodeID, outdoorTerrainTextureID, outdoorTintID;
+GLuint outdoorTextureOffsetID, outdoorMaterialID;
 
 GLfloat aspect_ratio;		/* Aspect ratio of the window defined in the reshape callback*/
 bool framebufferDrawable = true;
@@ -152,6 +161,7 @@ void init(GLWrapper *glw)
 	try
 	{
 		program = glw->LoadShader("poslight.vert", "poslight.frag");
+		outdoorProgram = glw->LoadShader("outdoor.vert", "outdoor.frag");
 	}
 	catch (exception &e)
 	{
@@ -169,12 +179,29 @@ void init(GLWrapper *glw)
 	fogdensityID = glGetUniformLocation(program, "fogdensity");
 	fogcolorID = glGetUniformLocation(program, "fogcolor");
 	texturemodeID = glGetUniformLocation(program, "texturemode");
+	tintID = glGetUniformLocation(program, "objectTint");
 	terrainTextureID = glGetUniformLocation(program, "terrainTexture");
 	textureOffsetID = glGetUniformLocation(program, "textureOffset");
 	viewID = glGetUniformLocation(program, "view");
 	projectionID = glGetUniformLocation(program, "projection");
 	lightposID = glGetUniformLocation(program, "lightpos");
 	normalmatrixID = glGetUniformLocation(program, "normalmatrix");
+
+	/* The outdoor program uses the same vertex layout, but performs material and
+	   lighting work per fragment for terrain, water and vegetation. */
+	outdoorModelID = glGetUniformLocation(outdoorProgram, "model");
+	outdoorViewID = glGetUniformLocation(outdoorProgram, "view");
+	outdoorProjectionID = glGetUniformLocation(outdoorProgram, "projection");
+	outdoorLightposID = glGetUniformLocation(outdoorProgram, "lightpos");
+	outdoorNormalmatrixID = glGetUniformLocation(outdoorProgram, "normalmatrix");
+	outdoorFogmodeID = glGetUniformLocation(outdoorProgram, "fogmode");
+	outdoorFogdensityID = glGetUniformLocation(outdoorProgram, "fogdensity");
+	outdoorFogcolorID = glGetUniformLocation(outdoorProgram, "fogcolor");
+	outdoorTexturemodeID = glGetUniformLocation(outdoorProgram, "texturemode");
+	outdoorTerrainTextureID = glGetUniformLocation(outdoorProgram, "terrainTexture");
+	outdoorTintID = glGetUniformLocation(outdoorProgram, "objectTint");
+	outdoorTextureOffsetID = glGetUniformLocation(outdoorProgram, "textureOffset");
+	outdoorMaterialID = glGetUniformLocation(outdoorProgram, "materialMode");
 
 	/* create our sphere and cube objects */
 	aSphere.makeSphere(numlats, numlongs);
@@ -186,7 +213,9 @@ void init(GLWrapper *glw)
 	aVegetation.generate(aTerrain, aTerrain.seed());
 	aWater.regenerate(aTerrain);
 	aWater.initialiseGL();
-	outdoorFogEnabled = (aTerrain.seed() & 1u) != 0u;
+		// Start with a readable clear view. Y still enables the mist mode, and R
+		// can select a different weather state for a procedural demonstration.
+		outdoorFogEnabled = false;
 	resetOutdoorCamera();
 	cout << "Outdoor terrain seed: " << aTerrain.seed() << endl;
 }
@@ -249,6 +278,7 @@ void display()
 	glUniform1f(fogdensityID, 0.015f);
 	glUniform3f(fogcolorID, 0.42f, 0.55f, 0.65f);
 	glUniform1ui(texturemodeID, 0);
+	glUniform3f(tintID, 1.0f, 1.0f, 1.0f);
 	glUniform1i(terrainTextureID, 0);
 	glUniformMatrix4fv(viewID, 1, GL_FALSE, &view[0][0]);
 	glUniformMatrix4fv(projectionID, 1, GL_FALSE, &projection[0][0]);
@@ -298,33 +328,41 @@ void display()
 		const mat4 outdoorModel(1.0f);
 		const mat3 outdoorNormals = transpose(inverse(mat3(outdoorView * outdoorModel)));
 
-		glUniformMatrix4fv(viewID, 1, GL_FALSE, value_ptr(outdoorView));
-		glUniformMatrix4fv(projectionID, 1, GL_FALSE, value_ptr(outdoorProjection));
-		glUniform4fv(lightposID, 1, value_ptr(outdoorLight));
-		glUniformMatrix4fv(modelID, 1, GL_FALSE, value_ptr(outdoorModel));
-		glUniformMatrix3fv(normalmatrixID, 1, GL_FALSE, value_ptr(outdoorNormals));
-		glUniform1ui(colourmodeID, 1);
-		glUniform1ui(attenuationmodeID, 0);
-		glUniform1ui(fogmodeID, outdoorFogEnabled ? 1u : 0u);
-		glUniform1f(fogdensityID, outdoorFogEnabled ? 0.012f : 0.0f);
-		glUniform3f(fogcolorID, 0.42f, 0.55f, 0.65f);
-		glUniform1ui(texturemodeID, outdoorTextureEnabled ? 1u : 0u);
-		glUniform1i(terrainTextureID, 0);
-		glUniform2f(textureOffsetID, 0.0f, 0.0f);
+		/* Switch only the outdoor objects to the richer per-fragment material
+		   program.  The original program remains active for the workcell path. */
+		glUseProgram(outdoorProgram);
+		glUniformMatrix4fv(outdoorViewID, 1, GL_FALSE, value_ptr(outdoorView));
+		glUniformMatrix4fv(outdoorProjectionID, 1, GL_FALSE, value_ptr(outdoorProjection));
+		glUniform4fv(outdoorLightposID, 1, value_ptr(outdoorLight));
+		glUniformMatrix4fv(outdoorModelID, 1, GL_FALSE, value_ptr(outdoorModel));
+		glUniformMatrix3fv(outdoorNormalmatrixID, 1, GL_FALSE, value_ptr(outdoorNormals));
+		glUniform1ui(outdoorFogmodeID, outdoorFogEnabled ? 1u : 0u);
+		glUniform1f(outdoorFogdensityID, outdoorFogEnabled ? 0.012f : 0.0f);
+		glUniform3f(outdoorFogcolorID, 0.42f, 0.55f, 0.65f);
+		glUniform1i(outdoorTerrainTextureID, 0);
+		glUniform2f(outdoorTextureOffsetID, 0.0f, 0.0f);
+		glUniform3f(outdoorTintID, 1.0f, 1.0f, 1.0f);
+
+		/* Terrain uses the broad colour zones generated by OutdoorTerrain and a
+		   subtle procedural texture breakup. */
+		glUniform1ui(outdoorMaterialID, 0u);
+		glUniform1ui(outdoorTexturemodeID, outdoorTextureEnabled ? 1u : 0u);
 		aTerrain.draw();
 
 		// The stream uses the same shader and a separate mipmapped texture. Its
 		// texture coordinates scroll slowly to suggest flowing water.
 		// Texture mode 2 is reserved for the water texture. Mode 1 is grass.
-		glUniform1ui(texturemodeID, 2u);
-		glUniform2f(textureOffsetID, 0.0f,
+		glUniform1ui(outdoorMaterialID, 1u);
+		glUniform1ui(outdoorTexturemodeID, 2u);
+		glUniform2f(outdoorTextureOffsetID, 0.0f,
 			static_cast<float>(std::fmod(glfwGetTime() * 0.035, 1.0)));
-		aWater.draw();
-		glUniform2f(textureOffsetID, 0.0f, 0.0f);
+		aWater.draw(outdoorTexturemodeID);
+		glUniform2f(outdoorTextureOffsetID, 0.0f, 0.0f);
 
-		glUniform1ui(texturemodeID, 0);
+		glUniform1ui(outdoorMaterialID, 2u);
+		glUniform1ui(outdoorTexturemodeID, 0u);
 		for (const PlantInstance& plant : aVegetation.instances())
-			aVegetation.drawPlant(plant, outdoorView, modelID, normalmatrixID);
+			aVegetation.drawPlant(plant, outdoorView, outdoorModelID, outdoorNormalmatrixID, outdoorTintID);
 
         cabin::drawRoom(outdoorProjection * outdoorView, float(glfwGetTime()));
 

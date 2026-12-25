@@ -28,11 +28,12 @@ uniform float fogdensity;
 uniform uint texturemode;
 uniform sampler2D terrainTexture;
 uniform vec2 textureOffset;
+uniform vec3 objectTint;
 
 // Global constants (for this vertex shader)
-vec3 specular_albedo = vec3(1.0, 0.8, 0.6);
-vec3 global_ambient = vec3(0.05, 0.05, 0.05);
-int  shininess = 8;
+vec3 specular_albedo = vec3(0.28, 0.24, 0.16);
+vec3 global_ambient = vec3(0.10, 0.11, 0.09);
+int  shininess = 18;
 
 void main()
 {
@@ -55,8 +56,9 @@ void main()
 	{
 		diffuse_albedo.xyz *= texture(terrainTexture, texcoord + textureOffset).xyz;
 	}
+	diffuse_albedo.xyz *= objectTint;
 
-	vec3 ambient = diffuse_albedo.xyz *0.2;
+	vec3 ambient = diffuse_albedo.xyz *0.30;
 
 	// Define our vectors to calculate diffuse and specular lighting
 	mat4 mv_matrix = view * model;		// Calculate the model-view transformation
