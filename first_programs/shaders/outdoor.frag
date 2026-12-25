@@ -30,6 +30,8 @@ void main()
 		// texture only as a fine-scale breakup.
 		vec3 textureDetail = texture(terrainTexture, vTexcoord * 0.75).rgb;
 		albedo *= mix(vec3(0.82), textureDetail * 1.55, 0.34);
+		vec3 dampSoil = vec3(0.22, 0.24, 0.12);
+		albedo = mix(albedo, dampSoil, vColour.a * 0.42);
 		roughness = 0.94;
 		specularStrength = 0.045;
 	}

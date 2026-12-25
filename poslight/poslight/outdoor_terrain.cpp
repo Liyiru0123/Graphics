@@ -268,7 +268,15 @@ glm::vec4 OutdoorTerrain::colourForVertex(float x, float z, float height,
 	const float mountainRockMix = smoothStep((height - 9.0f) / 6.0f);
 	colour = colour * (1.0f - mountainRockMix * 0.38f)
 		+ highRock * (mountainRockMix * 0.38f);
-	return colour * (1.0f - slopeMix) + rock * slopeMix;
+	colour = colour * (1.0f - slopeMix) + rock * slopeMix;
+
+	// Store a smooth wet-bank mask in the otherwise unused vertex alpha. The
+	// outdoor fragment shader uses this to blend damp soil into the grass near
+	// the recessed stream, while the water surface itself remains independent.
+	const float bankDistance = std::abs(x - riverCenterX(z));
+	const float wetBank = 1.0f - smoothStep((bankDistance - 2.2f) / 4.8f);
+	colour.a = wetBank;
+	return colour;
 }
 
 void OutdoorTerrain::rebuildMesh()
