@@ -129,7 +129,10 @@ bool nearDoor(vec3 p,float angle,float radius){
 bool blocked(vec3 p,float angle){
     for(auto& b:room)
         if(b.solid && std::abs(p.x-b.center.x)<b.size.x*.5+.22 && std::abs(p.z-b.center.z)<b.size.z*.5+.22) return true;
-    return nearDoor(p,angle,.22f);
+    // The door itself is the only moving collision. Once it has swung open,
+    // the doorway must become traversable so the cabin connects to the meadow.
+    const bool doorOpen = angle > 0.65f;
+    return !doorOpen && nearDoor(p,angle,.22f);
 }
 
 // Compile a shader and print driver diagnostics.
@@ -258,7 +261,9 @@ void init(){
 
 void updateDoor(vec3 eye,float dt){
     float next=std::max(0.f,std::min(1.5707963f,angle+(open?2.f:-2.f)*dt));
-    if(!nearDoor(eye,next,.22f)) angle=next;
+    // Let the door open while the player is near it. When closing, keep it
+    // open if the player is in the sweep so the animation cannot trap them.
+    if(open || !nearDoor(eye,next,.35f)) angle=next;
 }
 
 void drawRoom(const glm::mat4& vp,float now){

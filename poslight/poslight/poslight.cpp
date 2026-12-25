@@ -452,8 +452,16 @@ static void keyCallback(GLFWwindow* window, int key, int s, int action, int mods
 		switch (key)
 		{
 		case GLFW_KEY_E:
-            if(outdoorPreview && glm::length(outdoorCameraPosition-glm::vec3(-5.9f,1.65f,0))<3.f)
-                cabin::open=!cabin::open;
+            if(outdoorPreview)
+            {
+                const glm::vec2 doorDelta(outdoorCameraPosition.x + 5.9f,
+                    outdoorCameraPosition.z + 1.0f);
+                if(glm::length(doorDelta) < 3.0f)
+                {
+                    cabin::open=!cabin::open;
+                    cout << "Cabin door: " << (cabin::open ? "open" : "closed") << endl;
+                }
+            }
             break;
         case GLFW_KEY_EQUAL:
 			animationSpeed = std::min(3.0, animationSpeed + 0.25);
@@ -589,7 +597,7 @@ int main(int argc, char* argv[])
 		return 1;
 	}
 
-	GLWrapper *glw = new GLWrapper(1024, 768, "Assembly Workcell");
+	GLWrapper *glw = new GLWrapper(1024, 768, "Assignment 2 - Mountain Cabin");
 
 	// glad: load all OpenGL function pointers
 	// ---------------------------------------
@@ -608,7 +616,7 @@ int main(int argc, char* argv[])
 
 	init(glw);
 
-	cout << "Assembly Workcell\n"
+	cout << "Assignment 2 - Mountain Cabin\n"
 	     << "Light: A/D left/right, W/S up/down, Q/E depth\n"
 	     << "Camera: arrows orbit, Page Up/Down zoom, Home reset camera and light\n"
 	     << "Animation: =/+ faster, - slower, F reverse, Space pause/resume\n"

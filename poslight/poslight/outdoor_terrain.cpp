@@ -266,8 +266,8 @@ void OutdoorTerrain::rebuildMesh()
 			// Tint the approach to the door as a compact dirt path. The blend
 			// follows the same rectangle used to flatten the terrain, so the path
 			// remains aligned with the shared cabin layout.
-			const float pathBlend = rectangleBlend(x, z, -30.0f, -5.0f,
-				-2.0f, 2.0f, 1.5f);
+			const float pathBlend = rectangleBlend(x, z, -32.0f, -5.0f,
+				-5.0f, 5.0f, 12.0f);
 			const glm::vec4 pathColour(0.38f, 0.27f, 0.14f, 1.0f);
 			colour = colour * (1.0f - pathBlend) + pathColour * pathBlend;
 			vertices_.push_back({ glm::vec3(x, height, z), colour, normal, texcoord });
