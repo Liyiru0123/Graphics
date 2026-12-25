@@ -70,7 +70,7 @@ static float cameraDistance = 4.0f;
 /* Uniforms*/
 GLuint modelID, viewID, projectionID, lightposID, normalmatrixID;
 GLuint colourmodeID, emitmodeID, attenuationmodeID;
-GLuint fogmodeID, fogdensityID, fogcolorID;
+GLuint fogmodeID, fogdensityID, fogcolorID, texturemodeID, terrainTextureID;
 
 GLfloat aspect_ratio;		/* Aspect ratio of the window defined in the reshape callback*/
 bool framebufferDrawable = true;
@@ -162,6 +162,8 @@ void init(GLWrapper *glw)
 	fogmodeID = glGetUniformLocation(program, "fogmode");
 	fogdensityID = glGetUniformLocation(program, "fogdensity");
 	fogcolorID = glGetUniformLocation(program, "fogcolor");
+	texturemodeID = glGetUniformLocation(program, "texturemode");
+	terrainTextureID = glGetUniformLocation(program, "terrainTexture");
 	viewID = glGetUniformLocation(program, "view");
 	projectionID = glGetUniformLocation(program, "projection");
 	lightposID = glGetUniformLocation(program, "lightpos");
@@ -232,6 +234,8 @@ void display()
 	glUniform1ui(fogmodeID, 0);
 	glUniform1f(fogdensityID, 0.015f);
 	glUniform3f(fogcolorID, 0.42f, 0.55f, 0.65f);
+	glUniform1ui(texturemodeID, 0);
+	glUniform1i(terrainTextureID, 0);
 	glUniformMatrix4fv(viewID, 1, GL_FALSE, &view[0][0]);
 	glUniformMatrix4fv(projectionID, 1, GL_FALSE, &projection[0][0]);
 	glUniform4fv(lightposID, 1, value_ptr(lightpos));
@@ -262,6 +266,8 @@ void display()
 		glUniform1ui(fogmodeID, 1);
 		glUniform1f(fogdensityID, 0.012f);
 		glUniform3f(fogcolorID, 0.42f, 0.55f, 0.65f);
+		glUniform1ui(texturemodeID, 1);
+		glUniform1i(terrainTextureID, 0);
 		aTerrain.draw();
 
 		const auto drawOutdoorCube = [&](const mat4& transform)
@@ -301,6 +307,7 @@ void display()
 		glUniform1ui(colourmodeID, colourmode);
 		glUniform1ui(attenuationmodeID, attenuationmode);
 		glUniform1ui(fogmodeID, 0);
+		glUniform1ui(texturemodeID, 0);
 		glUseProgram(0);
 		return;
 	}

@@ -9,10 +9,12 @@
 layout(location = 0) in vec3 position;
 layout(location = 1) in vec4 colour;
 layout(location = 2) in vec3 normal;
+layout(location = 3) in vec2 texcoord;
 
 // This is the output vertex colour sent to the rasterizer
 out vec4 fcolour;
 out float fogfactor;
+out vec2 ftexcoord;
 
 // These are the uniforms that are defined in the application
 uniform mat4 model, view, projection;
@@ -23,6 +25,8 @@ uniform vec4 lightpos;
 uniform uint attenuationmode;
 uniform uint fogmode;
 uniform float fogdensity;
+uniform uint texturemode;
+uniform sampler2D terrainTexture;
 
 // Global constants (for this vertex shader)
 vec3 specular_albedo = vec3(1.0, 0.8, 0.6);
@@ -41,6 +45,9 @@ void main()
 		diffuse_albedo = colour;
 	else
 		diffuse_albedo = vec4(1.0, 0, 0, 1.0);
+	ftexcoord = texcoord;
+	if (texturemode == 1)
+		diffuse_albedo.xyz *= texture(terrainTexture, texcoord).xyz;
 
 	vec3 ambient = diffuse_albedo.xyz *0.2;
 

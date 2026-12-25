@@ -103,6 +103,38 @@ void OutdoorTerrain::initialiseGL()
 	glEnableVertexAttribArray(2);
 	glVertexAttribPointer(2, 3, GL_FLOAT, GL_FALSE, sizeof(Vertex),
 		reinterpret_cast<const void*>(offsetof(Vertex, normal)));
+	glEnableVertexAttribArray(3);
+	glVertexAttribPointer(3, 2, GL_FLOAT, GL_FALSE, sizeof(Vertex),
+		reinterpret_cast<const void*>(offsetof(Vertex, texcoord)));
+
+	// Generate a small grass texture at runtime. This keeps the outdoor module
+	// self-contained while still exercising real texture coordinates and
+	// sampling in the shader.
+	const int textureSize = 64;
+	std::vector<unsigned char> pixels(textureSize * textureSize * 3);
+	for (int y = 0; y < textureSize; ++y)
+	{
+		for (int x = 0; x < textureSize; ++x)
+		{
+			const bool checker = ((x / 8) + (y / 8)) % 2 == 0;
+			const unsigned char shade = checker ? 0 : 12;
+			const std::size_t index = static_cast<std::size_t>(y * textureSize + x) * 3;
+			pixels[index + 0] = static_cast<unsigned char>(38 + shade);
+			pixels[index + 1] = static_cast<unsigned char>(112 + shade);
+			pixels[index + 2] = static_cast<unsigned char>(30 + shade / 2);
+		}
+	}
+	glGenTextures(1, &texture_);
+	glActiveTexture(GL_TEXTURE0);
+	glBindTexture(GL_TEXTURE_2D, texture_);
+	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_LINEAR);
+	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_REPEAT);
+	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_REPEAT);
+	glTexImage2D(GL_TEXTURE_2D, 0, GL_RGB, textureSize, textureSize, 0,
+		GL_RGB, GL_UNSIGNED_BYTE, pixels.data());
+	glGenerateMipmap(GL_TEXTURE_2D);
+	glBindTexture(GL_TEXTURE_2D, 0);
 
 	glBindVertexArray(0);
 	glInitialised_ = true;
@@ -112,7 +144,10 @@ void OutdoorTerrain::draw() const
 {
 	if (!glInitialised_ || indexCount_ == 0) return;
 	glBindVertexArray(vao_);
+	glActiveTexture(GL_TEXTURE0);
+	glBindTexture(GL_TEXTURE_2D, texture_);
 	glDrawElements(GL_TRIANGLES, indexCount_, GL_UNSIGNED_INT, nullptr);
+	glBindTexture(GL_TEXTURE_2D, 0);
 	glBindVertexArray(0);
 }
 
@@ -206,7 +241,8 @@ void OutdoorTerrain::rebuildMesh()
 				2.0f * sampleStep,
 				heightBack - heightFront));
 
-			vertices_.push_back({ glm::vec3(x, height, z), colourForVertex(height, normal), normal });
+			const glm::vec2 texcoord(x * 0.06f, z * 0.06f);
+			vertices_.push_back({ glm::vec3(x, height, z), colourForVertex(height, normal), normal, texcoord });
 		}
 	}
 

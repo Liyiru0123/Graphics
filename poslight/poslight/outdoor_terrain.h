@@ -38,6 +38,7 @@ private:
 		glm::vec3 position;
 		glm::vec4 colour;
 		glm::vec3 normal;
+		glm::vec2 texcoord;
 	};
 
 	static constexpr int gridResolution_ = 120;
@@ -49,6 +50,7 @@ private:
 	GLuint vao_ = 0;
 	GLuint vertexBuffer_ = 0;
 	GLuint indexBuffer_ = 0;
+	GLuint texture_ = 0;
 	GLsizei indexCount_ = 0;
 	bool glInitialised_ = false;
 

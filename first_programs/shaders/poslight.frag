@@ -5,6 +5,7 @@
 
 in vec4 fcolour;
 in float fogfactor;
+in vec2 ftexcoord;
 out vec4 outputColor;
 uniform uint fogmode;
 uniform vec3 fogcolor;
