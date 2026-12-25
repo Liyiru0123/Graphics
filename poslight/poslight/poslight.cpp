@@ -35,6 +35,9 @@ if you prefer */
 #include "sphere.h"
 #include "cube.h"
 #include "wedge.h"
+#include "outdoor_terrain.h"
+#include "outdoor_vegetation.h"
+#include "outdoor_water.h"
 
 /* Define buffer object indices */
 GLuint elementbuffer;
@@ -68,6 +71,8 @@ static float cameraDistance = 4.0f;
 /* Uniforms*/
 GLuint modelID, viewID, projectionID, lightposID, normalmatrixID;
 GLuint colourmodeID, emitmodeID, attenuationmodeID;
+GLuint fogmodeID, fogdensityID, fogcolorID, texturemodeID, terrainTextureID;
+GLuint textureOffsetID;
 
 GLfloat aspect_ratio;		/* Aspect ratio of the window defined in the reshape callback*/
 bool framebufferDrawable = true;
@@ -77,6 +82,40 @@ GLuint numspherevertices;
 Sphere aSphere;
 Cube aCube;
 Wedge aWedge;
+#include "cabin.h"
+OutdoorTerrain aTerrain;
+OutdoorVegetation aVegetation;
+OutdoorWater aWater;
+bool outdoorPreview = true;
+bool outdoorTextureEnabled = true;
+bool outdoorFogEnabled = true;
+glm::vec3 outdoorCameraPosition(0.0f, 1.7f, -18.0f);
+float outdoorYaw = 3.14159265f;
+float outdoorPitch = -0.08f;
+
+static glm::vec3 outdoorForward()
+{
+	return glm::normalize(glm::vec3(
+		std::sin(outdoorYaw) * std::cos(outdoorPitch),
+		std::sin(outdoorPitch),
+		std::cos(outdoorYaw) * std::cos(outdoorPitch)));
+}
+
+static void keepOutdoorCameraOnGround()
+{
+	outdoorCameraPosition.x = std::max(-94.0f, std::min(94.0f, outdoorCameraPosition.x));
+	outdoorCameraPosition.z = std::max(-94.0f, std::min(94.0f, outdoorCameraPosition.z));
+	outdoorCameraPosition.y = aTerrain.getGroundHeight(
+		outdoorCameraPosition.x, outdoorCameraPosition.z) + 1.65f;
+}
+
+static void resetOutdoorCamera()
+{
+	outdoorCameraPosition = glm::vec3(0.0f, 0.0f, 0.0f);
+	outdoorYaw = 3.14159265f;
+	outdoorPitch = -0.08f;
+	keepOutdoorCameraOnGround();
+}
 
 using namespace std;
 using namespace glm;
@@ -126,6 +165,12 @@ void init(GLWrapper *glw)
 	colourmodeID = glGetUniformLocation(program, "colourmode");
 	emitmodeID = glGetUniformLocation(program, "emitmode");
 	attenuationmodeID = glGetUniformLocation(program, "attenuationmode");
+	fogmodeID = glGetUniformLocation(program, "fogmode");
+	fogdensityID = glGetUniformLocation(program, "fogdensity");
+	fogcolorID = glGetUniformLocation(program, "fogcolor");
+	texturemodeID = glGetUniformLocation(program, "texturemode");
+	terrainTextureID = glGetUniformLocation(program, "terrainTexture");
+	textureOffsetID = glGetUniformLocation(program, "textureOffset");
 	viewID = glGetUniformLocation(program, "view");
 	projectionID = glGetUniformLocation(program, "projection");
 	lightposID = glGetUniformLocation(program, "lightpos");
@@ -135,6 +180,15 @@ void init(GLWrapper *glw)
 	aSphere.makeSphere(numlats, numlongs);
 	aCube.makeCube();
 	aWedge.makeWedge();
+	aTerrain.initialiseGL();
+    cabin::init();
+	aVegetation.initialiseGL();
+	aVegetation.generate(aTerrain, aTerrain.seed());
+	aWater.regenerate(aTerrain);
+	aWater.initialiseGL();
+	outdoorFogEnabled = (aTerrain.seed() & 1u) != 0u;
+	resetOutdoorCamera();
+	cout << "Outdoor terrain seed: " << aTerrain.seed() << endl;
 }
 
 /* Called to update the display. Note that this function is called in the event loop in the wrapper
@@ -145,7 +199,12 @@ void display()
 	// but do not construct a projection or draw until a valid size returns.
 	if (!framebufferDrawable) return;
 	/* Define the background colour */
-	glClearColor(0.0f, 0.0f, 0.0f, 1.0f);
+	if (outdoorPreview && outdoorFogEnabled)
+		glClearColor(0.08f, 0.12f, 0.18f, 1.0f);
+	else if (outdoorPreview)
+		glClearColor(0.30f, 0.52f, 0.78f, 1.0f);
+	else
+		glClearColor(0.0f, 0.0f, 0.0f, 1.0f);
 
 	/* Clear the colour and frame buffers */
 	glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
@@ -165,7 +224,7 @@ void display()
 	mat3 normalmatrix;
 
 	// Projection matrix : 45? Field of View, 4:3 ratio, display range : 0.1 unit <-> 100 units
-	mat4 projection = perspective(radians(30.0f), aspect_ratio, 0.1f, 100.0f);
+	mat4 projection = perspective(radians(30.0f), aspect_ratio, 0.1f, 300.0f);
 
 	// Camera matrix
 	mat4 view = lookAt(
@@ -186,9 +245,96 @@ void display()
 	// I do that here because they are the same for all objects
 	glUniform1ui(colourmodeID, colourmode);
 	glUniform1ui(attenuationmodeID, attenuationmode);
+	glUniform1ui(fogmodeID, 0);
+	glUniform1f(fogdensityID, 0.015f);
+	glUniform3f(fogcolorID, 0.42f, 0.55f, 0.65f);
+	glUniform1ui(texturemodeID, 0);
+	glUniform1i(terrainTextureID, 0);
 	glUniformMatrix4fv(viewID, 1, GL_FALSE, &view[0][0]);
 	glUniformMatrix4fv(projectionID, 1, GL_FALSE, &projection[0][0]);
 	glUniform4fv(lightposID, 1, value_ptr(lightpos));
+
+	// Assignment 2 preview. Press O to switch between the workcell and the
+	// generated outdoor terrain without removing the Assignment 1 scene.
+	if (outdoorPreview)
+	{
+		glDisable(GL_CULL_FACE);
+		static double previous = glfwGetTime();
+        const double current = glfwGetTime();
+        const float dt = std::min(.05f,float(current-previous));
+        previous = current;
+        GLFWwindow* activeWindow=glfwGetCurrentContext();
+        static double lastX,lastY;
+        if(glfwGetInputMode(activeWindow,GLFW_CURSOR)!=GLFW_CURSOR_DISABLED){
+            glfwSetInputMode(activeWindow,GLFW_CURSOR,GLFW_CURSOR_DISABLED);
+            glfwGetCursorPos(activeWindow,&lastX,&lastY);
+        }
+        double mouseX,mouseY;
+        glfwGetCursorPos(activeWindow,&mouseX,&mouseY);
+        outdoorYaw-=float(mouseX-lastX)*.002f;
+        outdoorPitch=std::max(-1.5f,std::min(1.5f,outdoorPitch+float(lastY-mouseY)*.002f));
+        lastX=mouseX;
+        lastY=mouseY;
+        cabin::updateDoor(outdoorCameraPosition,dt);
+        auto held = [](int k){ return glfwGetKey(glfwGetCurrentContext(),k)==GLFW_PRESS; };
+        const vec3 forward(std::sin(outdoorYaw),0,std::cos(outdoorYaw));
+        const vec3 right(-forward.z,0,forward.x);
+        vec3 delta = forward*float(held('W')-held('S')) + right*float(held('D')-held('A'));
+        if(length(delta)>0) delta=normalize(delta)*dt*3.f;
+        for(int axis : {0,2}){
+            vec3 next=outdoorCameraPosition;
+            next[axis]+=delta[axis];
+            if(!cabin::blocked(next,cabin::angle)) outdoorCameraPosition=next;
+        }
+        keepOutdoorCameraOnGround();
+        const vec3 cameraForward = outdoorForward();
+		const mat4 outdoorView = lookAt(
+			outdoorCameraPosition,
+			outdoorCameraPosition + cameraForward,
+			vec3(0.0f, 1.0f, 0.0f));
+		const mat4 outdoorProjection = perspective(
+			radians(70.0f), aspect_ratio, 0.1f, 300.0f);
+		const vec4 outdoorLight = outdoorView * vec4(18.0f, 24.0f, 12.0f, 1.0f);
+		const mat4 outdoorModel(1.0f);
+		const mat3 outdoorNormals = transpose(inverse(mat3(outdoorView * outdoorModel)));
+
+		glUniformMatrix4fv(viewID, 1, GL_FALSE, value_ptr(outdoorView));
+		glUniformMatrix4fv(projectionID, 1, GL_FALSE, value_ptr(outdoorProjection));
+		glUniform4fv(lightposID, 1, value_ptr(outdoorLight));
+		glUniformMatrix4fv(modelID, 1, GL_FALSE, value_ptr(outdoorModel));
+		glUniformMatrix3fv(normalmatrixID, 1, GL_FALSE, value_ptr(outdoorNormals));
+		glUniform1ui(colourmodeID, 1);
+		glUniform1ui(attenuationmodeID, 0);
+		glUniform1ui(fogmodeID, outdoorFogEnabled ? 1u : 0u);
+		glUniform1f(fogdensityID, outdoorFogEnabled ? 0.012f : 0.0f);
+		glUniform3f(fogcolorID, 0.42f, 0.55f, 0.65f);
+		glUniform1ui(texturemodeID, outdoorTextureEnabled ? 1u : 0u);
+		glUniform1i(terrainTextureID, 0);
+		glUniform2f(textureOffsetID, 0.0f, 0.0f);
+		aTerrain.draw();
+
+		// The stream uses the same shader and a separate mipmapped texture. Its
+		// texture coordinates scroll slowly to suggest flowing water.
+		// Texture mode 2 is reserved for the water texture. Mode 1 is grass.
+		glUniform1ui(texturemodeID, 2u);
+		glUniform2f(textureOffsetID, 0.0f,
+			static_cast<float>(std::fmod(glfwGetTime() * 0.035, 1.0)));
+		aWater.draw();
+		glUniform2f(textureOffsetID, 0.0f, 0.0f);
+
+		glUniform1ui(texturemodeID, 0);
+		for (const PlantInstance& plant : aVegetation.instances())
+			aVegetation.drawPlant(plant, outdoorView, modelID, normalmatrixID);
+
+        cabin::drawRoom(outdoorProjection * outdoorView, float(glfwGetTime()));
+
+		glUniform1ui(colourmodeID, colourmode);
+		glUniform1ui(attenuationmodeID, attenuationmode);
+		glUniform1ui(fogmodeID, 0);
+		glUniform1ui(texturemodeID, 0);
+		glUseProgram(0);
+		return;
+	}
 
 	/* Draw a small sphere in the lightsource position to visually represent the light source */
 	model.push(model.top());
@@ -306,7 +452,19 @@ static void keyCallback(GLFWwindow* window, int key, int s, int action, int mods
 	{
 		switch (key)
 		{
-		case GLFW_KEY_EQUAL:
+		case GLFW_KEY_E:
+            if(outdoorPreview)
+            {
+                const glm::vec2 doorDelta(outdoorCameraPosition.x + 5.9f,
+                    outdoorCameraPosition.z + 1.0f);
+                if(glm::length(doorDelta) < 3.0f)
+                {
+                    cabin::open=!cabin::open;
+                    cout << "Cabin door: " << (cabin::open ? "open" : "closed") << endl;
+                }
+            }
+            break;
+        case GLFW_KEY_EQUAL:
 			animationSpeed = std::min(3.0, animationSpeed + 0.25);
 			cout << "Animation speed: " << animationSpeed << "x" << endl;
 			break;
@@ -318,6 +476,7 @@ static void keyCallback(GLFWwindow* window, int key, int s, int action, int mods
 			vx = vy = vz = 0.0f;
 			cameraDistance = 4.0f;
 			light_x = light_y = light_z = 0.0f;
+			if (outdoorPreview) resetOutdoorCamera();
 			break;
 		case GLFW_KEY_SPACE:
 			animationPaused = !animationPaused;
@@ -327,22 +486,74 @@ static void keyCallback(GLFWwindow* window, int key, int s, int action, int mods
 			animationDirection = -animationDirection;
 			cout << "Animation direction: " << (animationDirection > 0 ? "forward" : "reverse") << endl;
 			break;
+		case GLFW_KEY_O:
+			outdoorPreview = !outdoorPreview;
+            if(!outdoorPreview) glfwSetInputMode(window,GLFW_CURSOR,GLFW_CURSOR_NORMAL);
+			cout << "Outdoor preview: " << (outdoorPreview ? "on" : "off") << endl;
+			break;
+		case GLFW_KEY_R:
+			if (outdoorPreview)
+			{
+				const std::uint32_t newSeed = aTerrain.regenerate();
+				aVegetation.generate(aTerrain, newSeed);
+				aWater.regenerate(aTerrain);
+				outdoorFogEnabled = (newSeed & 1u) != 0u;
+				keepOutdoorCameraOnGround();
+				cout << "Outdoor terrain seed: " << newSeed << endl;
+			}
+			break;
+		case GLFW_KEY_T:
+			if (outdoorPreview)
+			{
+				outdoorTextureEnabled = !outdoorTextureEnabled;
+				cout << "Outdoor grass texture: "
+					<< (outdoorTextureEnabled ? "on" : "off") << endl;
+			}
+			break;
+		case GLFW_KEY_Y:
+			if (outdoorPreview)
+			{
+				outdoorFogEnabled = !outdoorFogEnabled;
+				cout << "Outdoor weather: "
+					<< (outdoorFogEnabled ? "mist" : "clear") << endl;
+			}
+			break;
 		}
 	}
 
 	// Held keys use GLFW repeat. Bound travel so the light and camera remain usable.
 	switch (key)
 	{
-	case GLFW_KEY_A: light_x = std::max(-3.0f, light_x - speed); break;
-	case GLFW_KEY_D: light_x = std::min(3.0f, light_x + speed); break;
-	case GLFW_KEY_S: light_y = std::max(-3.0f, light_y - speed); break;
-	case GLFW_KEY_W: light_y = std::min(3.0f, light_y + speed); break;
+	case GLFW_KEY_A:
+		if (!outdoorPreview) light_x = std::max(-3.0f, light_x - speed);
+		break;
+	case GLFW_KEY_D:
+		if (!outdoorPreview) light_x = std::min(3.0f, light_x + speed);
+		break;
+	case GLFW_KEY_S:
+		if (!outdoorPreview) light_y = std::max(-3.0f, light_y - speed);
+		break;
+	case GLFW_KEY_W:
+		if (!outdoorPreview) light_y = std::min(3.0f, light_y + speed);
+		break;
 	case GLFW_KEY_Q: light_z = std::max(-3.0f, light_z - speed); break;
-	case GLFW_KEY_E: light_z = std::min(3.0f, light_z + speed); break;
-	case GLFW_KEY_LEFT: vy -= 3.0f; break;
-	case GLFW_KEY_RIGHT: vy += 3.0f; break;
-	case GLFW_KEY_UP: vx = std::min(75.0f, vx + 3.0f); break;
-	case GLFW_KEY_DOWN: vx = std::max(-75.0f, vx - 3.0f); break;
+	case GLFW_KEY_E: if(!outdoorPreview) light_z = std::min(3.0f, light_z + speed); break;
+	case GLFW_KEY_LEFT:
+		if (outdoorPreview) outdoorYaw += 0.08f;
+		else vy -= 3.0f;
+		break;
+	case GLFW_KEY_RIGHT:
+		if (outdoorPreview) outdoorYaw -= 0.08f;
+		else vy += 3.0f;
+		break;
+	case GLFW_KEY_UP:
+		if (outdoorPreview) outdoorPitch = std::min(1.2f, outdoorPitch + 0.06f);
+		else vx = std::min(75.0f, vx + 3.0f);
+		break;
+	case GLFW_KEY_DOWN:
+		if (outdoorPreview) outdoorPitch = std::max(-1.2f, outdoorPitch - 0.06f);
+		else vx = std::max(-75.0f, vx - 3.0f);
+		break;
 	case GLFW_KEY_PAGE_UP: cameraDistance = std::max(2.2f, cameraDistance - 0.15f); break;
 	case GLFW_KEY_PAGE_DOWN: cameraDistance = std::min(9.0f, cameraDistance + 0.15f); break;
 	}
@@ -387,7 +598,7 @@ int main(int argc, char* argv[])
 		return 1;
 	}
 
-	GLWrapper *glw = new GLWrapper(1024, 768, "Assembly Workcell");
+	GLWrapper *glw = new GLWrapper(1024, 768, "Assignment 2 - Mountain Cabin");
 
 	// glad: load all OpenGL function pointers
 	// ---------------------------------------
@@ -406,16 +617,16 @@ int main(int argc, char* argv[])
 
 	init(glw);
 
-	cout << "Assembly Workcell\n"
+	cout << "Assignment 2 - Mountain Cabin\n"
 	     << "Light: A/D left/right, W/S up/down, Q/E depth\n"
 	     << "Camera: arrows orbit, Page Up/Down zoom, Home reset camera and light\n"
 	     << "Animation: =/+ faster, - slower, F reverse, Space pause/resume\n"
-	     << "M colour mode, period light falloff, comma render mode, Esc exit" << endl;
-	lastFrameTime = glfwGetTime();
+         << "O outdoor preview, R new terrain, T texture, Y weather, Esc exit\n"
+         << "Cabin: WASD move, E door, mouse or arrows look, Home reset camera" << endl;
+    lastFrameTime = glfwGetTime();
 	glw->eventLoop();
 
 	// GLWrapper::eventLoop destroys the context and its buffers before returning.
 	delete(glw);
 	return 0;
 }
-

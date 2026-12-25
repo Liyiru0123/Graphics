@@ -133,6 +133,9 @@
     <ClCompile Include="..\..\..\example_objects\example_objects\sphere.cpp" />
     <ClCompile Include="..\..\..\example_objects\example_objects\tetrahedron.cpp" />
     <ClCompile Include="..\..\..\poslight\poslight\poslight.cpp" />
+    <ClCompile Include="..\..\..\poslight\poslight\outdoor_terrain.cpp" />
+    <ClCompile Include="..\..\..\poslight\poslight\outdoor_vegetation.cpp" />
+    <ClCompile Include="..\..\..\poslight\poslight\outdoor_water.cpp" />
     <ClCompile Include="..\..\common\glad.c" />
     <ClCompile Include="..\..\common\wrapper_glfw.cpp" />
   </ItemGroup>
@@ -143,6 +146,10 @@
     <ClInclude Include="..\..\..\example_objects\example_objects\sphere.h" />
     <ClInclude Include="..\..\..\example_objects\example_objects\tetrahedron.h" />
     <ClInclude Include="..\..\common\wrapper_glfw.h" />
+    <ClInclude Include="..\..\..\poslight\poslight\cabin.h" />
+    <ClInclude Include="..\..\..\poslight\poslight\outdoor_terrain.h" />
+    <ClInclude Include="..\..\..\poslight\poslight\outdoor_vegetation.h" />
+    <ClInclude Include="..\..\..\poslight\poslight\outdoor_water.h" />
   </ItemGroup>
   <PropertyGroup>
     <IncludePath>$(ProjectDir)..\..\include;$(ProjectDir)..\..\common;$(ProjectDir)..\..\..\example_objects\example_objects;$(IncludePath)</IncludePath>
