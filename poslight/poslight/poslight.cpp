@@ -80,11 +80,12 @@ GLuint numspherevertices;
 Sphere aSphere;
 Cube aCube;
 Wedge aWedge;
+#include "cabin.h"
 OutdoorTerrain aTerrain;
 OutdoorVegetation aVegetation;
 bool outdoorPreview = true;
 glm::vec3 outdoorCameraPosition(0.0f, 1.7f, -18.0f);
-float outdoorYaw = 0.0f;
+float outdoorYaw = 3.14159265f;
 float outdoorPitch = -0.08f;
 
 static glm::vec3 outdoorForward()
@@ -100,13 +101,13 @@ static void keepOutdoorCameraOnGround()
 	outdoorCameraPosition.x = std::max(-94.0f, std::min(94.0f, outdoorCameraPosition.x));
 	outdoorCameraPosition.z = std::max(-94.0f, std::min(94.0f, outdoorCameraPosition.z));
 	outdoorCameraPosition.y = aTerrain.getGroundHeight(
-		outdoorCameraPosition.x, outdoorCameraPosition.z) + 1.7f;
+		outdoorCameraPosition.x, outdoorCameraPosition.z) + 1.65f;
 }
 
 static void resetOutdoorCamera()
 {
-	outdoorCameraPosition = glm::vec3(0.0f, 0.0f, -18.0f);
-	outdoorYaw = 0.0f;
+	outdoorCameraPosition = glm::vec3(0.0f, 0.0f, 0.0f);
+	outdoorYaw = 3.14159265f;
 	outdoorPitch = -0.08f;
 	keepOutdoorCameraOnGround();
 }
@@ -174,6 +175,7 @@ void init(GLWrapper *glw)
 	aCube.makeCube();
 	aWedge.makeWedge();
 	aTerrain.initialiseGL();
+    cabin::init();
 	aVegetation.initialiseGL();
 	aVegetation.generate(aTerrain, aTerrain.seed());
 	resetOutdoorCamera();
@@ -246,13 +248,41 @@ void display()
 	if (outdoorPreview)
 	{
 		glDisable(GL_CULL_FACE);
-		const vec3 cameraForward = outdoorForward();
+		static double previous = glfwGetTime();
+        const double current = glfwGetTime();
+        const float dt = std::min(.05f,float(current-previous));
+        previous = current;
+        GLFWwindow* activeWindow=glfwGetCurrentContext();
+        static double lastX,lastY;
+        if(glfwGetInputMode(activeWindow,GLFW_CURSOR)!=GLFW_CURSOR_DISABLED){
+            glfwSetInputMode(activeWindow,GLFW_CURSOR,GLFW_CURSOR_DISABLED);
+            glfwGetCursorPos(activeWindow,&lastX,&lastY);
+        }
+        double mouseX,mouseY;
+        glfwGetCursorPos(activeWindow,&mouseX,&mouseY);
+        outdoorYaw-=float(mouseX-lastX)*.002f;
+        outdoorPitch=std::max(-1.5f,std::min(1.5f,outdoorPitch+float(lastY-mouseY)*.002f));
+        lastX=mouseX;
+        lastY=mouseY;
+        cabin::updateDoor(outdoorCameraPosition,dt);
+        auto held = [](int k){ return glfwGetKey(glfwGetCurrentContext(),k)==GLFW_PRESS; };
+        const vec3 forward(std::sin(outdoorYaw),0,std::cos(outdoorYaw));
+        const vec3 right(-forward.z,0,forward.x);
+        vec3 delta = forward*float(held('W')-held('S')) + right*float(held('D')-held('A'));
+        if(length(delta)>0) delta=normalize(delta)*dt*3.f;
+        for(int axis : {0,2}){
+            vec3 next=outdoorCameraPosition;
+            next[axis]+=delta[axis];
+            if(!cabin::blocked(next,cabin::angle)) outdoorCameraPosition=next;
+        }
+        keepOutdoorCameraOnGround();
+        const vec3 cameraForward = outdoorForward();
 		const mat4 outdoorView = lookAt(
 			outdoorCameraPosition,
 			outdoorCameraPosition + cameraForward,
 			vec3(0.0f, 1.0f, 0.0f));
 		const mat4 outdoorProjection = perspective(
-			radians(42.0f), aspect_ratio, 0.1f, 300.0f);
+			radians(70.0f), aspect_ratio, 0.1f, 300.0f);
 		const vec4 outdoorLight = outdoorView * vec4(18.0f, 24.0f, 12.0f, 1.0f);
 		const mat4 outdoorModel(1.0f);
 		const mat3 outdoorNormals = transpose(inverse(mat3(outdoorView * outdoorModel)));
@@ -274,6 +304,8 @@ void display()
 		glUniform1ui(texturemodeID, 0);
 		for (const PlantInstance& plant : aVegetation.instances())
 			aVegetation.drawPlant(plant, outdoorView, modelID, normalmatrixID);
+
+        cabin::drawRoom(outdoorProjection * outdoorView, float(glfwGetTime()));
 
 		glUniform1ui(colourmodeID, colourmode);
 		glUniform1ui(attenuationmodeID, attenuationmode);
@@ -399,7 +431,11 @@ static void keyCallback(GLFWwindow* window, int key, int s, int action, int mods
 	{
 		switch (key)
 		{
-		case GLFW_KEY_EQUAL:
+		case GLFW_KEY_E:
+            if(outdoorPreview && glm::length(outdoorCameraPosition-glm::vec3(-5.9f,1.65f,0))<3.f)
+                cabin::open=!cabin::open;
+            break;
+        case GLFW_KEY_EQUAL:
 			animationSpeed = std::min(3.0, animationSpeed + 0.25);
 			cout << "Animation speed: " << animationSpeed << "x" << endl;
 			break;
@@ -423,6 +459,7 @@ static void keyCallback(GLFWwindow* window, int key, int s, int action, int mods
 			break;
 		case GLFW_KEY_O:
 			outdoorPreview = !outdoorPreview;
+            if(!outdoorPreview) glfwSetInputMode(window,GLFW_CURSOR,GLFW_CURSOR_NORMAL);
 			cout << "Outdoor preview: " << (outdoorPreview ? "on" : "off") << endl;
 			break;
 		case GLFW_KEY_R:
@@ -441,47 +478,25 @@ static void keyCallback(GLFWwindow* window, int key, int s, int action, int mods
 	switch (key)
 	{
 	case GLFW_KEY_A:
-		if (outdoorPreview)
-		{
-			const vec3 right(std::cos(outdoorYaw), 0.0f, -std::sin(outdoorYaw));
-			outdoorCameraPosition -= right * 0.8f;
-			keepOutdoorCameraOnGround();
-		}
-		else light_x = std::max(-3.0f, light_x - speed);
+		if (!outdoorPreview) light_x = std::max(-3.0f, light_x - speed);
 		break;
 	case GLFW_KEY_D:
-		if (outdoorPreview)
-		{
-			const vec3 right(std::cos(outdoorYaw), 0.0f, -std::sin(outdoorYaw));
-			outdoorCameraPosition += right * 0.8f;
-			keepOutdoorCameraOnGround();
-		}
-		else light_x = std::min(3.0f, light_x + speed);
+		if (!outdoorPreview) light_x = std::min(3.0f, light_x + speed);
 		break;
 	case GLFW_KEY_S:
-		if (outdoorPreview)
-		{
-			outdoorCameraPosition -= vec3(std::sin(outdoorYaw), 0.0f, std::cos(outdoorYaw)) * 0.8f;
-			keepOutdoorCameraOnGround();
-		}
-		else light_y = std::max(-3.0f, light_y - speed);
+		if (!outdoorPreview) light_y = std::max(-3.0f, light_y - speed);
 		break;
 	case GLFW_KEY_W:
-		if (outdoorPreview)
-		{
-			outdoorCameraPosition += vec3(std::sin(outdoorYaw), 0.0f, std::cos(outdoorYaw)) * 0.8f;
-			keepOutdoorCameraOnGround();
-		}
-		else light_y = std::min(3.0f, light_y + speed);
+		if (!outdoorPreview) light_y = std::min(3.0f, light_y + speed);
 		break;
 	case GLFW_KEY_Q: light_z = std::max(-3.0f, light_z - speed); break;
-	case GLFW_KEY_E: light_z = std::min(3.0f, light_z + speed); break;
+	case GLFW_KEY_E: if(!outdoorPreview) light_z = std::min(3.0f, light_z + speed); break;
 	case GLFW_KEY_LEFT:
-		if (outdoorPreview) outdoorYaw -= 0.08f;
+		if (outdoorPreview) outdoorYaw += 0.08f;
 		else vy -= 3.0f;
 		break;
 	case GLFW_KEY_RIGHT:
-		if (outdoorPreview) outdoorYaw += 0.08f;
+		if (outdoorPreview) outdoorYaw -= 0.08f;
 		else vy += 3.0f;
 		break;
 	case GLFW_KEY_UP:
@@ -560,7 +575,7 @@ int main(int argc, char* argv[])
 	     << "Camera: arrows orbit, Page Up/Down zoom, Home reset camera and light\n"
 	     << "Animation: =/+ faster, - slower, F reverse, Space pause/resume\n"
 	     << "M colour mode, period light falloff, comma render mode, O outdoor preview, R new terrain, Esc exit\n"
-	     << "Outdoor preview: WASD move, arrow keys look, Home reset camera" << endl;
+	     << "Cabin: WASD move, E door, mouse or arrows look, Home reset camera" << endl;
 	lastFrameTime = glfwGetTime();
 	glw->eventLoop();
 
@@ -568,4 +583,3 @@ int main(int argc, char* argv[])
 	delete(glw);
 	return 0;
 }
-
