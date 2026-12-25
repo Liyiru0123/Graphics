@@ -130,14 +130,44 @@ void OutdoorVegetation::addPlants(const OutdoorTerrain& terrain, std::mt19937& r
 	std::uniform_real_distribution<float> coordinate(-88.0f, 88.0f);
 	std::uniform_real_distribution<float> scale(minScale, maxScale);
 	std::uniform_real_distribution<float> rotation(0.0f, 6.28318530718f);
+	const int clusterCount = kind == PlantKind::Tree ? 9
+		: (kind == PlantKind::Bush ? 14 : 18);
+	const float clusterSpread = kind == PlantKind::Tree ? 15.0f
+		: (kind == PlantKind::Bush ? 10.0f : 6.0f);
+	std::normal_distribution<float> clusterOffset(0.0f, clusterSpread);
+	std::uniform_int_distribution<int> clusterIndex(0, clusterCount - 1);
+	std::vector<glm::vec2> clusterCentres;
+	clusterCentres.reserve(clusterCount);
+	for (int cluster = 0; cluster < clusterCount; ++cluster)
+	{
+		for (int attempt = 0; attempt < 40; ++attempt)
+		{
+			const float x = coordinate(random);
+			const float z = coordinate(random);
+			if (!isReserved(x, z))
+			{
+				clusterCentres.emplace_back(x, z);
+				break;
+			}
+		}
+	}
 
 	int accepted = 0;
 	int attempts = 0;
-	while (accepted < count && attempts < count * 20)
+	while (accepted < count && attempts < count * 30)
 	{
 		++attempts;
-		const float x = coordinate(random);
-		const float z = coordinate(random);
+		float x = coordinate(random);
+		float z = coordinate(random);
+		// Most samples come from a nearby cluster, with occasional free samples
+		// preserving a natural transition between groups.
+		if (!clusterCentres.empty() && attempts % 5 != 0)
+		{
+			const glm::vec2& centre = clusterCentres[clusterIndex(random)];
+			x = centre.x + clusterOffset(random);
+			z = centre.y + clusterOffset(random);
+		}
+		if (x < -88.0f || x > 88.0f || z < -88.0f || z > 88.0f) continue;
 		if (isReserved(x, z)) continue;
 
 		const float groundHeight = terrain.getGroundHeight(x, z);
