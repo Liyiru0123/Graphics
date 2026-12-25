@@ -1,5 +1,12 @@
 # Mountain Cabin | Assignment 2 controls
 
+## Project highlights
+
+- **A Siamese cat with its own routine.** The cat chooses where to walk and when to sit and look around. Near the bed, it may jump onto the quilt, lie down for a nap and jump back down. Watch its paws and tail as it moves.
+- **A different view from the same window.** Each launch generates a new mountain skyline, river bends and plant distribution. Open the window with **G**, then press **R** without moving the camera to compare landscapes. The cabin foundation and entrance path stay level.
+- **Light from the window, ceiling and hearth.** Press **Y** twice from clear weather to see the moon and stars. Switch off the lamps with **L** and watch the firelight flicker across the floor as sparks rise from the logs.
+- **A walk from the cabin to the river.** Press **E** near the door to see the handle turn before the door swings open. Follow the path outside, then turn back to see the torchlit entrance, exposed rafters and chimney. Along the river, reeds and wildflowers frame shallow water with moving ripples and sky reflections.
+
 ## Launch
 
 Open first_programs/graphics_examples/graphics_examples.sln in Visual Studio 2022 with the Desktop development with C++ workload installed. Set postlight as the startup project, select Release and x64, then press Ctrl+F5. The graphics driver must support OpenGL 4.2.
