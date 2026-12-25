@@ -33,6 +33,12 @@ namespace
 		if (outsideDistance <= 0.0f) return 1.0f;
 		return 1.0f - smoothStep(outsideDistance / blendDistance);
 	}
+
+	float riverCenterX(float z)
+	{
+		return 35.0f + 7.0f * std::sin(z * 0.045f)
+			+ 2.5f * std::sin(z * 0.13f + 1.1f);
+	}
 }
 
 OutdoorTerrain::OutdoorTerrain()
@@ -236,15 +242,29 @@ float OutdoorTerrain::flatAreaBlend(float x, float z) const
 	return std::max(cabin, path);
 }
 
-glm::vec4 OutdoorTerrain::colourForVertex(float height, const glm::vec3& normal) const
+glm::vec4 OutdoorTerrain::colourForVertex(float x, float z, float height,
+	const glm::vec3& normal) const
 {
 	const float slope = 1.0f - clamp01(normal.y);
-	const glm::vec4 grass(0.16f, 0.42f, 0.12f, 1.0f);
-	const glm::vec4 highGrass(0.28f, 0.53f, 0.16f, 1.0f);
-	const glm::vec4 rock(0.34f, 0.32f, 0.28f, 1.0f);
+	const glm::vec4 grass(0.12f, 0.32f, 0.09f, 1.0f);
+	const glm::vec4 meadow(0.20f, 0.46f, 0.13f, 1.0f);
+	const glm::vec4 dryGrass(0.34f, 0.40f, 0.16f, 1.0f);
+	const glm::vec4 rock(0.34f, 0.32f, 0.27f, 1.0f);
+	const glm::vec4 highRock(0.40f, 0.39f, 0.34f, 1.0f);
 	const float heightMix = smoothStep((height - 5.0f) / 7.0f);
 	const float slopeMix = smoothStep((slope - 0.18f) / 0.35f);
-	const glm::vec4 colour = grass * (1.0f - heightMix) + highGrass * heightMix;
+	const float broadVariation = 0.5f + 0.5f * std::sin(x * 0.045f
+		+ z * 0.032f + noiseSeed_ * 0.000002f);
+	const float dryMix = smoothStep((broadVariation - 0.48f) / 0.42f) * 0.34f;
+	const float riverDistance = std::abs(x - riverCenterX(z));
+	const float riverMeadowMix = 1.0f - smoothStep(riverDistance / 10.0f);
+	glm::vec4 colour = grass * (1.0f - heightMix) + meadow * heightMix;
+	colour = colour * (1.0f - dryMix) + dryGrass * dryMix;
+	colour = colour * (1.0f - riverMeadowMix * 0.20f)
+		+ meadow * (riverMeadowMix * 0.20f);
+	const float mountainRockMix = smoothStep((height - 9.0f) / 6.0f);
+	colour = colour * (1.0f - mountainRockMix * 0.38f)
+		+ highRock * (mountainRockMix * 0.38f);
 	return colour * (1.0f - slopeMix) + rock * slopeMix;
 }
 
@@ -275,7 +295,7 @@ void OutdoorTerrain::rebuildMesh()
 				heightBack - heightFront));
 
 			const glm::vec2 texcoord(x * 0.06f, z * 0.06f);
-			glm::vec4 colour = colourForVertex(height, normal);
+			glm::vec4 colour = colourForVertex(x, z, height, normal);
 			vertices_.push_back({ glm::vec3(x, height, z), colour, normal, texcoord });
 		}
 	}

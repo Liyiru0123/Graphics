@@ -20,9 +20,9 @@ void OutdoorWater::regenerate(const OutdoorTerrain& terrain)
 	vertices_.clear();
 	bankVertices_.clear();
 	constexpr int segmentCount = 90;
-	constexpr float bankWidth = 0.82f;
+	constexpr float bankWidth = 1.08f;
 	vertices_.reserve(static_cast<std::size_t>(segmentCount + 1) * 2);
-	bankVertices_.reserve(static_cast<std::size_t>(segmentCount + 1) * 2);
+	bankVertices_.reserve(static_cast<std::size_t>(segmentCount + 1) * 4);
 	std::vector<Vertex> leftBankVertices;
 	std::vector<Vertex> rightBankVertices;
 	leftBankVertices.reserve(static_cast<std::size_t>(segmentCount + 1));
@@ -66,22 +66,23 @@ void OutdoorWater::regenerate(const OutdoorTerrain& terrain)
 		const float innerLeftZ = z - side.z * innerBankWidth;
 		const float innerRightX = x + side.x * innerBankWidth;
 		const float innerRightZ = z + side.z * innerBankWidth;
-		const float bankLeftY = terrain.getGroundHeight(outerLeftX, outerLeftZ) + 0.035f;
-		const float bankRightY = terrain.getGroundHeight(outerRightX, outerRightZ) + 0.035f;
-		const float innerLeftY = terrain.getGroundHeight(innerLeftX, innerLeftZ) + 0.045f;
-		const float innerRightY = terrain.getGroundHeight(innerRightX, innerRightZ) + 0.045f;
-		const glm::vec4 bankColour(0.20f, 0.25f, 0.13f, 1.0f);
+		const float bankLeftY = terrain.getGroundHeight(outerLeftX, outerLeftZ) + 0.075f;
+		const float bankRightY = terrain.getGroundHeight(outerRightX, outerRightZ) + 0.075f;
+		const float innerLeftY = terrain.getGroundHeight(innerLeftX, innerLeftZ) + 0.055f;
+		const float innerRightY = terrain.getGroundHeight(innerRightX, innerRightZ) + 0.055f;
+		const glm::vec4 innerBankColour(0.16f, 0.22f, 0.09f, 1.0f);
+		const glm::vec4 outerBankColour(0.31f, 0.27f, 0.13f, 1.0f);
 		leftBankVertices.push_back({
-			glm::vec3(innerLeftX, innerLeftY, innerLeftZ), bankColour,
+			glm::vec3(innerLeftX, innerLeftY, innerLeftZ), innerBankColour,
 			glm::vec3(0.0f, 1.0f, 0.0f), glm::vec2(0.0f, v) });
 		leftBankVertices.push_back({
-			glm::vec3(outerLeftX, bankLeftY, outerLeftZ), bankColour,
+			glm::vec3(outerLeftX, bankLeftY, outerLeftZ), outerBankColour,
 			glm::vec3(0.0f, 1.0f, 0.0f), glm::vec2(0.0f, v) });
 		rightBankVertices.push_back({
-			glm::vec3(innerRightX, innerRightY, innerRightZ), bankColour,
+			glm::vec3(innerRightX, innerRightY, innerRightZ), innerBankColour,
 			glm::vec3(0.0f, 1.0f, 0.0f), glm::vec2(1.0f, v) });
 		rightBankVertices.push_back({
-			glm::vec3(outerRightX, bankRightY, outerRightZ), bankColour,
+			glm::vec3(outerRightX, bankRightY, outerRightZ), outerBankColour,
 			glm::vec3(0.0f, 1.0f, 0.0f), glm::vec2(1.0f, v) });
 	}
 	bankVertices_.insert(bankVertices_.end(), leftBankVertices.begin(), leftBankVertices.end());
