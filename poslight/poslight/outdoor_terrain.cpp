@@ -179,12 +179,15 @@ float OutdoorTerrain::sampleRawHeight(float x, float z) const
 	const float detail = valueNoise(x * 0.16f, z * 0.16f);
 	const float mountainRidge = std::pow(std::max(0.0f, broad - 0.48f) * 2.0f, 1.7f);
 	const float distance = std::sqrt(x * x + z * z);
-	// Centre meadow undulations around the floor, reserving ridges for the skyline.
-	const float meadow = 0.8f * (broad - 0.5f) + 0.55f * (hills - 0.5f) + 0.15f * (detail - 0.5f);
+	// Centre meadow undulations around the floor, reserving stronger relief for
+	// the middle distance and the skyline.
+	const float meadow = 1.15f * (broad - 0.5f) + 0.75f * (hills - 0.5f)
+		+ 0.20f * (detail - 0.5f);
 	// Bring the skyline into the player's walking range while leaving the
 	// cabin platform and the end of the doorway path in the meadow.
-	const float mountains = smoothStep((distance - 30.0f) / 32.0f);
-	return cabinFloorY_ + meadow + mountains * (1.5f * broad + 7.5f * mountainRidge + hills);
+	const float mountains = smoothStep((distance - 28.0f) / 34.0f);
+	return cabinFloorY_ + meadow + mountains *
+		(1.8f * broad + 10.0f * mountainRidge + 1.2f * hills);
 }
 
 float OutdoorTerrain::sampleHeight(float x, float z) const
@@ -220,8 +223,8 @@ float OutdoorTerrain::latticeValue(int x, int z) const
 float OutdoorTerrain::flatAreaBlend(float x, float z) const
 {
 	// The cabin is centred at the origin. The left-hand door is at -X.
-	const float cabin = rectangleBlend(x, z, -14.0f, 14.0f, -13.0f, 13.0f, 18.0f);
-	const float path = rectangleBlend(x, z, -32.0f, -5.0f, -5.0f, 5.0f, 12.0f);
+	const float cabin = rectangleBlend(x, z, -14.0f, 14.0f, -13.0f, 13.0f, 14.0f);
+	const float path = rectangleBlend(x, z, -32.0f, -5.0f, -5.0f, 5.0f, 10.0f);
 	return std::max(cabin, path);
 }
 
