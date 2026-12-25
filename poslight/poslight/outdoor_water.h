@@ -27,14 +27,10 @@ private:
 
 	GLuint vao_ = 0;
 	GLuint vertexBuffer_ = 0;
-	GLuint bankVao_ = 0;
-	GLuint bankVertexBuffer_ = 0;
 	GLuint texture_ = 0;
 	GLsizei vertexCount_ = 0;
-	GLsizei bankVertexCount_ = 0;
 	bool glInitialised_ = false;
 	std::vector<Vertex> vertices_;
-	std::vector<Vertex> bankVertices_;
 
 	void rebuildTexture();
 };

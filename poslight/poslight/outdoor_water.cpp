@@ -18,15 +18,8 @@ float riverCenterX(float z)
 void OutdoorWater::regenerate(const OutdoorTerrain& terrain)
 {
 	vertices_.clear();
-	bankVertices_.clear();
 	constexpr int segmentCount = 90;
-	constexpr float bankWidth = 1.08f;
 	vertices_.reserve(static_cast<std::size_t>(segmentCount + 1) * 2);
-	bankVertices_.reserve(static_cast<std::size_t>(segmentCount + 1) * 4);
-	std::vector<Vertex> leftBankVertices;
-	std::vector<Vertex> rightBankVertices;
-	leftBankVertices.reserve(static_cast<std::size_t>(segmentCount + 1));
-	rightBankVertices.reserve(static_cast<std::size_t>(segmentCount + 1));
 
 	for (int segment = 0; segment <= segmentCount; ++segment)
 	{
@@ -58,41 +51,8 @@ void OutdoorWater::regenerate(const OutdoorTerrain& terrain)
 				0.46f * waterTone, 1.0f),
 			glm::vec3(0.0f, 1.0f, 0.0f), glm::vec2(1.0f, v) });
 
-		const float outerLeftWidth = leftWidth + bankWidth;
-		const float outerRightWidth = rightWidth + bankWidth;
-		const float outerLeftX = x - side.x * outerLeftWidth;
-		const float outerLeftZ = z - side.z * outerLeftWidth;
-		const float outerRightX = x + side.x * outerRightWidth;
-		const float outerRightZ = z + side.z * outerRightWidth;
-		const float innerLeftWidth = leftWidth + 0.12f;
-		const float innerRightWidth = rightWidth + 0.12f;
-		const float innerLeftX = x - side.x * innerLeftWidth;
-		const float innerLeftZ = z - side.z * innerLeftWidth;
-		const float innerRightX = x + side.x * innerRightWidth;
-		const float innerRightZ = z + side.z * innerRightWidth;
-		const float bankLeftY = terrain.getGroundHeight(outerLeftX, outerLeftZ) + 0.075f;
-		const float bankRightY = terrain.getGroundHeight(outerRightX, outerRightZ) + 0.075f;
-		const float innerLeftY = terrain.getGroundHeight(innerLeftX, innerLeftZ) + 0.055f;
-		const float innerRightY = terrain.getGroundHeight(innerRightX, innerRightZ) + 0.055f;
-		const glm::vec4 innerBankColour(0.16f, 0.22f, 0.09f, 1.0f);
-		const glm::vec4 outerBankColour(0.31f, 0.27f, 0.13f, 1.0f);
-		leftBankVertices.push_back({
-			glm::vec3(innerLeftX, innerLeftY, innerLeftZ), innerBankColour,
-			glm::vec3(0.0f, 1.0f, 0.0f), glm::vec2(0.0f, v) });
-		leftBankVertices.push_back({
-			glm::vec3(outerLeftX, bankLeftY, outerLeftZ), outerBankColour,
-			glm::vec3(0.0f, 1.0f, 0.0f), glm::vec2(0.0f, v) });
-		rightBankVertices.push_back({
-			glm::vec3(innerRightX, innerRightY, innerRightZ), innerBankColour,
-			glm::vec3(0.0f, 1.0f, 0.0f), glm::vec2(1.0f, v) });
-		rightBankVertices.push_back({
-			glm::vec3(outerRightX, bankRightY, outerRightZ), outerBankColour,
-			glm::vec3(0.0f, 1.0f, 0.0f), glm::vec2(1.0f, v) });
 	}
-	bankVertices_.insert(bankVertices_.end(), leftBankVertices.begin(), leftBankVertices.end());
-	bankVertices_.insert(bankVertices_.end(), rightBankVertices.begin(), rightBankVertices.end());
 	vertexCount_ = static_cast<GLsizei>(vertices_.size());
-	bankVertexCount_ = static_cast<GLsizei>(bankVertices_.size());
 
 	if (glInitialised_)
 	{
@@ -101,11 +61,6 @@ void OutdoorWater::regenerate(const OutdoorTerrain& terrain)
 		glBufferData(GL_ARRAY_BUFFER,
 			static_cast<GLsizeiptr>(vertices_.size() * sizeof(Vertex)),
 			vertices_.data(), GL_DYNAMIC_DRAW);
-		glBindVertexArray(bankVao_);
-		glBindBuffer(GL_ARRAY_BUFFER, bankVertexBuffer_);
-		glBufferData(GL_ARRAY_BUFFER,
-			static_cast<GLsizeiptr>(bankVertices_.size() * sizeof(Vertex)),
-			bankVertices_.data(), GL_DYNAMIC_DRAW);
 	}
 }
 
@@ -114,8 +69,6 @@ void OutdoorWater::initialiseGL()
 	if (glInitialised_) return;
 	glGenVertexArrays(1, &vao_);
 	glGenBuffers(1, &vertexBuffer_);
-	glGenVertexArrays(1, &bankVao_);
-	glGenBuffers(1, &bankVertexBuffer_);
 	glBindVertexArray(vao_);
 	glBindBuffer(GL_ARRAY_BUFFER, vertexBuffer_);
 	glBufferData(GL_ARRAY_BUFFER,
@@ -133,24 +86,6 @@ void OutdoorWater::initialiseGL()
 	glEnableVertexAttribArray(3);
 	glVertexAttribPointer(3, 2, GL_FLOAT, GL_FALSE, sizeof(Vertex),
 		reinterpret_cast<const void*>(offsetof(Vertex, texcoord)));
-	glBindVertexArray(bankVao_);
-	glBindBuffer(GL_ARRAY_BUFFER, bankVertexBuffer_);
-	glBufferData(GL_ARRAY_BUFFER,
-		static_cast<GLsizeiptr>(bankVertices_.size() * sizeof(Vertex)),
-		bankVertices_.data(), GL_DYNAMIC_DRAW);
-	glEnableVertexAttribArray(0);
-	glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, sizeof(Vertex),
-		reinterpret_cast<const void*>(offsetof(Vertex, position)));
-	glEnableVertexAttribArray(1);
-	glVertexAttribPointer(1, 4, GL_FLOAT, GL_FALSE, sizeof(Vertex),
-		reinterpret_cast<const void*>(offsetof(Vertex, colour)));
-	glEnableVertexAttribArray(2);
-	glVertexAttribPointer(2, 3, GL_FLOAT, GL_FALSE, sizeof(Vertex),
-		reinterpret_cast<const void*>(offsetof(Vertex, normal)));
-	glEnableVertexAttribArray(3);
-	glVertexAttribPointer(3, 2, GL_FLOAT, GL_FALSE, sizeof(Vertex),
-		reinterpret_cast<const void*>(offsetof(Vertex, texcoord)));
-
 	rebuildTexture();
 	glBindVertexArray(0);
 	glInitialised_ = true;
