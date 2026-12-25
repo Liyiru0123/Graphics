@@ -181,7 +181,9 @@ float OutdoorTerrain::sampleRawHeight(float x, float z) const
 	const float distance = std::sqrt(x * x + z * z);
 	// Centre meadow undulations around the floor, reserving ridges for the skyline.
 	const float meadow = 0.8f * (broad - 0.5f) + 0.55f * (hills - 0.5f) + 0.15f * (detail - 0.5f);
-	const float mountains = smoothStep((distance - 36.0f) / 38.0f);
+	// Bring the skyline into the player's walking range while leaving the
+	// cabin platform and the end of the doorway path in the meadow.
+	const float mountains = smoothStep((distance - 30.0f) / 32.0f);
 	return cabinFloorY_ + meadow + mountains * (1.5f * broad + 7.5f * mountainRidge + hills);
 }
 
