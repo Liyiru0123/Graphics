@@ -103,8 +103,8 @@ std::uint32_t OutdoorVegetation::generate(const OutdoorTerrain& terrain, std::ui
 	// Keep the numbers moderate while the renderer is being integrated. They
 	// can later be replaced by instanced drawing without changing this API.
 	addPlants(terrain, random, PlantKind::Tree, 64, 1.2f, 2.5f);
-	addPlants(terrain, random, PlantKind::Bush, 105, 0.42f, 0.95f);
-	addPlants(terrain, random, PlantKind::Flower, 180, 0.22f, 0.50f);
+	addPlants(terrain, random, PlantKind::Bush, 58, 0.55f, 1.15f);
+	addPlants(terrain, random, PlantKind::Flower, 120, 0.20f, 0.45f);
 	return seed_;
 }
 
@@ -215,8 +215,8 @@ void OutdoorVegetation::initialiseGL()
 		glm::vec4(0.16f, 0.48f, 0.08f, 1.0f)));
 	createMesh(canopyMesh_, makeLowPolyEllipsoid(glm::vec3(0.9f, 1.0f, 0.9f), 4, 8,
 		glm::vec4(0.08f, 0.38f, 0.06f, 1.0f)));
-	createMesh(bushMesh_, makeLowPolyEllipsoid(glm::vec3(0.8f, 0.5f, 0.8f), 3, 8,
-		glm::vec4(0.12f, 0.34f, 0.06f, 1.0f)));
+	createMesh(bushMesh_, makeLowPolyEllipsoid(glm::vec3(0.82f, 0.58f, 0.82f), 4, 10,
+		glm::vec4(0.14f, 0.45f, 0.07f, 1.0f)));
 	createMesh(flowerMesh_, makeLowPolyEllipsoid(glm::vec3(0.24f, 0.16f, 0.24f), 3, 8,
 		glm::vec4(0.92f, 0.40f, 0.08f, 1.0f)));
 }
@@ -263,7 +263,13 @@ void OutdoorVegetation::drawPlant(const PlantInstance& plant, const glm::mat4& v
 	{
 		setTint(glm::vec3(0.72f + 0.22f * tone, 0.86f + 0.18f * tone,
 			0.52f + 0.24f * tone));
-		drawMesh(bushMesh_, glm::scale(base, glm::vec3(s, s, s)));
+		// Lift the mesh above the ground and use two overlapping lobes so it
+		// reads as a shrub instead of a half-buried low-poly rock.
+		drawMesh(bushMesh_, glm::scale(glm::translate(base,
+			glm::vec3(0.0f, 0.42f * s, 0.0f)), glm::vec3(s, s, s)));
+		drawMesh(bushMesh_, glm::scale(glm::translate(base,
+			glm::vec3(0.38f * s, 0.52f * s, 0.15f * s)),
+			glm::vec3(0.72f * s, 0.78f * s, 0.72f * s)));
 	}
 	else
 	{
