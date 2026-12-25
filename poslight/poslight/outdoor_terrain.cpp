@@ -107,21 +107,23 @@ void OutdoorTerrain::initialiseGL()
 	glVertexAttribPointer(3, 2, GL_FLOAT, GL_FALSE, sizeof(Vertex),
 		reinterpret_cast<const void*>(offsetof(Vertex, texcoord)));
 
-	// Generate a small grass texture at runtime. This keeps the outdoor module
-	// self-contained while still exercising real texture coordinates and
-	// sampling in the shader.
+	// Generate a small procedural grass texture at runtime. This keeps the
+	// outdoor module self-contained while avoiding a distracting checkerboard.
 	const int textureSize = 64;
 	std::vector<unsigned char> pixels(textureSize * textureSize * 3);
 	for (int y = 0; y < textureSize; ++y)
 	{
 		for (int x = 0; x < textureSize; ++x)
 		{
-			const bool checker = ((x / 8) + (y / 8)) % 2 == 0;
-			const unsigned char shade = checker ? 0 : 12;
+			std::uint32_t hash = static_cast<std::uint32_t>(x * 374761393 + y * 668265263);
+			hash = (hash ^ (hash >> 13u)) * 1274126177u;
+			hash ^= hash >> 16u;
+			const float noise = static_cast<float>(hash & 0xffu) / 255.0f;
+			const unsigned char shade = static_cast<unsigned char>(noise * 18.0f);
 			const std::size_t index = static_cast<std::size_t>(y * textureSize + x) * 3;
-			pixels[index + 0] = static_cast<unsigned char>(38 + shade);
-			pixels[index + 1] = static_cast<unsigned char>(112 + shade);
-			pixels[index + 2] = static_cast<unsigned char>(30 + shade / 2);
+			pixels[index + 0] = static_cast<unsigned char>(34 + shade);
+			pixels[index + 1] = static_cast<unsigned char>(102 + shade);
+			pixels[index + 2] = static_cast<unsigned char>(26 + shade / 2);
 		}
 	}
 	glGenTextures(1, &texture_);
@@ -242,7 +244,15 @@ void OutdoorTerrain::rebuildMesh()
 				heightBack - heightFront));
 
 			const glm::vec2 texcoord(x * 0.06f, z * 0.06f);
-			vertices_.push_back({ glm::vec3(x, height, z), colourForVertex(height, normal), normal, texcoord });
+			glm::vec4 colour = colourForVertex(height, normal);
+			// Tint the approach to the door as a compact dirt path. The blend
+			// follows the same rectangle used to flatten the terrain, so the path
+			// remains aligned with the shared cabin layout.
+			const float pathBlend = rectangleBlend(x, z, -30.0f, -5.0f,
+				-2.0f, 2.0f, 1.5f);
+			const glm::vec4 pathColour(0.38f, 0.27f, 0.14f, 1.0f);
+			colour = colour * (1.0f - pathBlend) + pathColour * pathBlend;
+			vertices_.push_back({ glm::vec3(x, height, z), colour, normal, texcoord });
 		}
 	}
 

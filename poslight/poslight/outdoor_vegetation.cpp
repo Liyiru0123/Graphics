@@ -202,6 +202,9 @@ void OutdoorVegetation::drawPlant(const PlantInstance& plant, const glm::mat4& v
 			glm::vec3(0.18f * s, 1.5f * s, 0.18f * s)));
 		drawMesh(canopyMesh_, glm::scale(glm::translate(base, glm::vec3(0.0f, 1.45f * s, 0.0f)),
 			glm::vec3(s, s, s)));
+		drawMesh(canopyMesh_, glm::scale(glm::translate(base,
+			glm::vec3(0.42f * s, 1.65f * s, 0.16f * s)),
+			glm::vec3(0.68f * s, 0.72f * s, 0.68f * s)));
 	}
 	else if (plant.kind == PlantKind::Bush)
 	{
