@@ -4,7 +4,7 @@
 
 - Repository: https://github.com/Liyiru0123/Graphics.git
 - Branch: codex/assignment2-outdoor
-- Latest commit: 6e32578 Use assignment title in GLFW window
+- Latest commit: 875039a Add final assignment demonstration checklist
 - Outdoor source changes are committed and pushed.
 - Local report and course-material files are intentionally uncommitted.
 
