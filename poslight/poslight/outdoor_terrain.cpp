@@ -214,8 +214,10 @@ float OutdoorTerrain::latticeValue(int x, int z) const
 float OutdoorTerrain::flatAreaBlend(float x, float z) const
 {
 	// The cabin is centred at the origin. The left-hand door is at -X.
-	const float cabin = rectangleBlend(x, z, -8.0f, 8.0f, -6.0f, 6.0f, 2.0f);
-	const float path = rectangleBlend(x, z, -30.0f, -5.0f, -2.0f, 2.0f, 1.5f);
+	// Keep a broad, shallow platform around the cabin so the building does not
+	// sit in a sharp depression when the surrounding procedural terrain is high.
+	const float cabin = rectangleBlend(x, z, -10.0f, 10.0f, -8.0f, 8.0f, 8.0f);
+	const float path = rectangleBlend(x, z, -30.0f, -5.0f, -2.5f, 2.5f, 4.0f);
 	return std::max(cabin, path);
 }
 

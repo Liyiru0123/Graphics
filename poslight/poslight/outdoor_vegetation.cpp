@@ -111,10 +111,10 @@ std::uint32_t OutdoorVegetation::generate(const OutdoorTerrain& terrain, std::ui
 bool OutdoorVegetation::isReserved(float x, float z) const
 {
 	// Cabin footprint around the origin.
-	if (x >= -9.0f && x <= 9.0f && z >= -7.0f && z <= 7.0f) return true;
+	if (x >= -11.0f && x <= 11.0f && z >= -9.0f && z <= 9.0f) return true;
 
 	// The path leaves the left-hand door towards -X.
-	if (x >= -32.0f && x <= -4.0f && z >= -3.0f && z <= 3.0f) return true;
+	if (x >= -32.0f && x <= -4.0f && z >= -3.5f && z <= 3.5f) return true;
 
 	// Keep the player spawn area clear even if the cabin is later resized.
 	const float spawnDistanceSquared = x * x + (z + 14.0f) * (z + 14.0f);
