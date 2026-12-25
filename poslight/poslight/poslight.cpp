@@ -83,6 +83,7 @@ Wedge aWedge;
 OutdoorTerrain aTerrain;
 OutdoorVegetation aVegetation;
 bool outdoorPreview = true;
+bool outdoorTextureEnabled = true;
 glm::vec3 outdoorCameraPosition(0.0f, 1.7f, -18.0f);
 float outdoorYaw = 0.0f;
 float outdoorPitch = -0.08f;
@@ -267,7 +268,7 @@ void display()
 		glUniform1ui(fogmodeID, 1);
 		glUniform1f(fogdensityID, 0.012f);
 		glUniform3f(fogcolorID, 0.42f, 0.55f, 0.65f);
-		glUniform1ui(texturemodeID, 1);
+		glUniform1ui(texturemodeID, outdoorTextureEnabled ? 1u : 0u);
 		glUniform1i(terrainTextureID, 0);
 		aTerrain.draw();
 
@@ -434,6 +435,14 @@ static void keyCallback(GLFWwindow* window, int key, int s, int action, int mods
 				cout << "Outdoor terrain seed: " << newSeed << endl;
 			}
 			break;
+		case GLFW_KEY_T:
+			if (outdoorPreview)
+			{
+				outdoorTextureEnabled = !outdoorTextureEnabled;
+				cout << "Outdoor grass texture: "
+					<< (outdoorTextureEnabled ? "on" : "off") << endl;
+			}
+			break;
 		}
 	}
 
@@ -559,7 +568,7 @@ int main(int argc, char* argv[])
 	     << "Light: A/D left/right, W/S up/down, Q/E depth\n"
 	     << "Camera: arrows orbit, Page Up/Down zoom, Home reset camera and light\n"
 	     << "Animation: =/+ faster, - slower, F reverse, Space pause/resume\n"
-	     << "M colour mode, period light falloff, comma render mode, O outdoor preview, R new terrain, Esc exit\n"
+	     << "M colour mode, period light falloff, comma render mode, O outdoor preview, R new terrain, T texture, Esc exit\n"
 	     << "Outdoor preview: WASD move, arrow keys look, Home reset camera" << endl;
 	lastFrameTime = glfwGetTime();
 	glw->eventLoop();

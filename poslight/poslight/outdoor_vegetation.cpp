@@ -133,9 +133,12 @@ void OutdoorVegetation::addPlants(const OutdoorTerrain& terrain, std::mt19937& r
 		if (isReserved(x, z)) continue;
 
 		const float groundHeight = terrain.getGroundHeight(x, z);
+		const float slopeUp = terrain.getGroundNormal(x, z).y;
 		// Avoid placing low vegetation on the steepest high mountain areas. The
 		// terrain module still owns the final height query.
 		if (kind != PlantKind::Tree && groundHeight > 13.0f) continue;
+		if (kind == PlantKind::Tree && slopeUp < 0.62f) continue;
+		if (kind != PlantKind::Tree && slopeUp < 0.78f) continue;
 
 		instances_.push_back({ kind, glm::vec3(x, groundHeight, z), scale(random), rotation(random) });
 		++accepted;

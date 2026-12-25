@@ -28,6 +28,7 @@ public:
 
 	// Includes the flat cabin and doorway path areas.
 	float getGroundHeight(float x, float z) const;
+	glm::vec3 getGroundNormal(float x, float z) const;
 
 	std::uint32_t seed() const { return seed_; }
 	float extent() const { return extent_; }
