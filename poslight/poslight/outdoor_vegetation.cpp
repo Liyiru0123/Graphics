@@ -259,19 +259,31 @@ void OutdoorVegetation::drawPlant(const PlantInstance& plant, const glm::mat4& v
 
 	if (plant.kind == PlantKind::Tree)
 	{
+		const glm::vec3 branchAxis(0.0f, 0.0f, 1.0f);
 		setTint(glm::vec3(0.92f, 0.78f, 0.62f));
 		drawMesh(trunkMesh_, glm::scale(glm::translate(base, glm::vec3(0.0f, 0.0f, 0.0f)),
-			glm::vec3(0.18f * s, 1.5f * s, 0.18f * s)));
+			glm::vec3(0.16f * s, 1.45f * s, 0.16f * s)));
+		// Two angled limbs break the single-stick silhouette and support the
+		// separate foliage lobes.
+		drawMesh(trunkMesh_, glm::scale(glm::rotate(glm::translate(base,
+			glm::vec3(0.0f, 0.72f * s, 0.0f)), -0.55f, branchAxis),
+			glm::vec3(0.075f * s, 0.78f * s, 0.075f * s)));
+		drawMesh(trunkMesh_, glm::scale(glm::rotate(glm::translate(base,
+			glm::vec3(0.0f, 0.98f * s, 0.0f)), 0.48f, branchAxis),
+			glm::vec3(0.07f * s, 0.68f * s, 0.07f * s)));
 		setTint(glm::vec3(0.78f + 0.22f * tone, 0.88f + 0.20f * tone,
 			0.58f + 0.22f * tone));
-		drawMesh(canopyMesh_, glm::scale(glm::translate(base, glm::vec3(0.0f, 1.45f * s, 0.0f)),
-			glm::vec3(s, s, s)));
+		drawMesh(canopyMesh_, glm::scale(glm::translate(base, glm::vec3(0.0f, 1.58f * s, 0.0f)),
+			glm::vec3(0.72f * s, 0.84f * s, 0.72f * s)));
 		drawMesh(canopyMesh_, glm::scale(glm::translate(base,
-			glm::vec3(0.42f * s, 1.65f * s, 0.16f * s)),
-			glm::vec3(0.68f * s, 0.72f * s, 0.68f * s)));
+			glm::vec3(0.46f * s, 1.88f * s, 0.12f * s)),
+			glm::vec3(0.52f * s, 0.64f * s, 0.52f * s)));
 		drawMesh(canopyMesh_, glm::scale(glm::translate(base,
-			glm::vec3(-0.34f * s, 1.78f * s, -0.20f * s)),
-			glm::vec3(0.56f * s, 0.62f * s, 0.56f * s)));
+			glm::vec3(-0.44f * s, 1.76f * s, -0.10f * s)),
+			glm::vec3(0.58f * s, 0.70f * s, 0.58f * s)));
+		drawMesh(canopyMesh_, glm::scale(glm::translate(base,
+			glm::vec3(0.05f * s, 2.15f * s, -0.18f * s)),
+			glm::vec3(0.40f * s, 0.52f * s, 0.40f * s)));
 	}
 	else if (plant.kind == PlantKind::Bush)
 	{
