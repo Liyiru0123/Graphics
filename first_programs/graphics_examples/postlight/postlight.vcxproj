@@ -146,6 +146,7 @@
     <ClInclude Include="..\..\..\example_objects\example_objects\sphere.h" />
     <ClInclude Include="..\..\..\example_objects\example_objects\tetrahedron.h" />
     <ClInclude Include="..\..\common\wrapper_glfw.h" />
+    <ClInclude Include="..\..\..\poslight\poslight\cabin.h" />
     <ClInclude Include="..\..\..\poslight\poslight\outdoor_terrain.h" />
     <ClInclude Include="..\..\..\poslight\poslight\outdoor_vegetation.h" />
     <ClInclude Include="..\..\..\poslight\poslight\outdoor_water.h" />

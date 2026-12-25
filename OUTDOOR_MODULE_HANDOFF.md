@@ -142,3 +142,7 @@ From the repository root, build the postlight project in Visual Studio or with:
     MSBuild.exe first_programs\\graphics_examples\\graphics_examples.sln /t:postlight:Rebuild /p:Configuration=Debug /p:Platform=x64 /p:GenerateDebugInformation=false /p:LinkIncremental=false /m
 
 The current build succeeds. Existing warnings come from supplied example object and GLFW libraries. The program has launched successfully after the stream and weather changes. Before the final video, walk to the stream and demonstrate R, T and Y briefly.
+
+## Cabin integration
+
+See [Assignment 2 integration notes](ASSIGNMENT2_README.md) for the shared camera, door, updated meadow elevations and verification checklist. Spawn is now inside the cabin facing -Z. Press E near the west door to leave.
