@@ -4,7 +4,7 @@
 
 - Repository: https://github.com/Liyiru0123/Graphics.git
 - Branch: codex/assignment2-outdoor
-- Latest commit: 875039a Add final assignment demonstration checklist
+- Latest commit: 93868f2 Make the doorway path visible with grass texture
 - Outdoor source changes are committed and pushed.
 - Local report and course-material files are intentionally uncommitted.
 
