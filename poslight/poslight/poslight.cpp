@@ -315,7 +315,9 @@ void display()
 
 		// The stream uses the same shader and a separate mipmapped texture. Its
 		// texture coordinates scroll slowly to suggest flowing water.
-		glUniform1ui(texturemodeID, 1u);
+		// Texture mode 2 is reserved for the water texture. Mode 1 is grass,
+		// which also understands the path mask stored in terrain vertex alpha.
+		glUniform1ui(texturemodeID, 2u);
 		glUniform2f(textureOffsetID, 0.0f,
 			static_cast<float>(std::fmod(glfwGetTime() * 0.035, 1.0)));
 		aWater.draw();

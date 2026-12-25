@@ -272,6 +272,9 @@ void OutdoorTerrain::rebuildMesh()
 				-5.0f, 5.0f, 12.0f);
 			const glm::vec4 pathColour(0.38f, 0.27f, 0.14f, 1.0f);
 			colour = colour * (1.0f - pathBlend) + pathColour * pathBlend;
+			// Store the path mask in alpha. The shader uses it to keep the dirt
+			// path brown while the grass texture remains enabled elsewhere.
+			colour.a = pathBlend;
 			vertices_.push_back({ glm::vec3(x, height, z), colour, normal, texcoord });
 		}
 	}
