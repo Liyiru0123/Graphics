@@ -192,12 +192,18 @@ void OutdoorVegetation::initialiseGL()
 }
 
 void OutdoorVegetation::drawPlant(const PlantInstance& plant, const glm::mat4& view,
-	GLuint modelID, GLuint normalmatrixID) const
+	GLuint modelID, GLuint normalmatrixID, GLuint tintID) const
 {
 	if (trunkMesh_.vao == 0) return;
 	const glm::mat4 base = glm::rotate(glm::translate(glm::mat4(1.0f), plant.position),
 		plant.rotationY, glm::vec3(0.0f, 1.0f, 0.0f));
 	const float s = plant.scale;
+	const float tone = 0.5f + 0.5f * std::sin(plant.position.x * 0.17f
+		+ plant.position.z * 0.11f + plant.rotationY * 1.7f);
+	auto setTint = [&](const glm::vec3& tint)
+	{
+		glUniform3fv(tintID, 1, glm::value_ptr(tint));
+	};
 	auto drawMesh = [&](const Mesh& mesh, const glm::mat4& transform)
 	{
 		const glm::mat3 normalMatrix = glm::transpose(glm::inverse(glm::mat3(view * transform)));
@@ -209,8 +215,11 @@ void OutdoorVegetation::drawPlant(const PlantInstance& plant, const glm::mat4& v
 
 	if (plant.kind == PlantKind::Tree)
 	{
+		setTint(glm::vec3(0.92f, 0.78f, 0.62f));
 		drawMesh(trunkMesh_, glm::scale(glm::translate(base, glm::vec3(0.0f, 0.0f, 0.0f)),
 			glm::vec3(0.18f * s, 1.5f * s, 0.18f * s)));
+		setTint(glm::vec3(0.78f + 0.22f * tone, 0.88f + 0.20f * tone,
+			0.58f + 0.22f * tone));
 		drawMesh(canopyMesh_, glm::scale(glm::translate(base, glm::vec3(0.0f, 1.45f * s, 0.0f)),
 			glm::vec3(s, s, s)));
 		drawMesh(canopyMesh_, glm::scale(glm::translate(base,
@@ -222,14 +231,19 @@ void OutdoorVegetation::drawPlant(const PlantInstance& plant, const glm::mat4& v
 	}
 	else if (plant.kind == PlantKind::Bush)
 	{
+		setTint(glm::vec3(0.72f + 0.22f * tone, 0.86f + 0.18f * tone,
+			0.52f + 0.24f * tone));
 		drawMesh(bushMesh_, glm::scale(base, glm::vec3(s, s, s)));
 	}
 	else
 	{
+		setTint(glm::vec3(0.82f + 0.18f * tone, 0.72f + 0.28f * tone,
+			0.62f + 0.30f * tone));
 		drawMesh(stemMesh_, glm::scale(glm::translate(base, glm::vec3(0.0f, 0.0f, 0.0f)),
 			glm::vec3(0.06f * s, 0.6f * s, 0.06f * s)));
 		drawMesh(flowerMesh_, glm::scale(glm::translate(base, glm::vec3(0.0f, 0.6f * s, 0.0f)),
 			glm::vec3(s, s, s)));
 	}
+	setTint(glm::vec3(1.0f));
 	glBindVertexArray(0);
 }

@@ -71,7 +71,7 @@ static float cameraDistance = 4.0f;
 /* Uniforms*/
 GLuint modelID, viewID, projectionID, lightposID, normalmatrixID;
 GLuint colourmodeID, emitmodeID, attenuationmodeID;
-GLuint fogmodeID, fogdensityID, fogcolorID, texturemodeID, terrainTextureID;
+GLuint fogmodeID, fogdensityID, fogcolorID, texturemodeID, terrainTextureID, tintID;
 GLuint textureOffsetID;
 
 GLfloat aspect_ratio;		/* Aspect ratio of the window defined in the reshape callback*/
@@ -169,6 +169,7 @@ void init(GLWrapper *glw)
 	fogdensityID = glGetUniformLocation(program, "fogdensity");
 	fogcolorID = glGetUniformLocation(program, "fogcolor");
 	texturemodeID = glGetUniformLocation(program, "texturemode");
+	tintID = glGetUniformLocation(program, "objectTint");
 	terrainTextureID = glGetUniformLocation(program, "terrainTexture");
 	textureOffsetID = glGetUniformLocation(program, "textureOffset");
 	viewID = glGetUniformLocation(program, "view");
@@ -251,6 +252,7 @@ void display()
 	glUniform1f(fogdensityID, 0.015f);
 	glUniform3f(fogcolorID, 0.42f, 0.55f, 0.65f);
 	glUniform1ui(texturemodeID, 0);
+	glUniform3f(tintID, 1.0f, 1.0f, 1.0f);
 	glUniform1i(terrainTextureID, 0);
 	glUniformMatrix4fv(viewID, 1, GL_FALSE, &view[0][0]);
 	glUniformMatrix4fv(projectionID, 1, GL_FALSE, &projection[0][0]);
@@ -326,7 +328,7 @@ void display()
 
 		glUniform1ui(texturemodeID, 0);
 		for (const PlantInstance& plant : aVegetation.instances())
-			aVegetation.drawPlant(plant, outdoorView, modelID, normalmatrixID);
+			aVegetation.drawPlant(plant, outdoorView, modelID, normalmatrixID, tintID);
 
         cabin::drawRoom(outdoorProjection * outdoorView, float(glfwGetTime()));
 

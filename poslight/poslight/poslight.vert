@@ -28,6 +28,7 @@ uniform float fogdensity;
 uniform uint texturemode;
 uniform sampler2D terrainTexture;
 uniform vec2 textureOffset;
+uniform vec3 objectTint;
 
 // Global constants (for this vertex shader)
 vec3 specular_albedo = vec3(1.0, 0.8, 0.6);
@@ -55,6 +56,7 @@ void main()
 	{
 		diffuse_albedo.xyz *= texture(terrainTexture, texcoord + textureOffset).xyz;
 	}
+	diffuse_albedo.xyz *= objectTint;
 
 	vec3 ambient = diffuse_albedo.xyz *0.2;
 

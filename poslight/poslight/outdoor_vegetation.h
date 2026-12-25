@@ -32,7 +32,7 @@ public:
 	std::uint32_t generate(const OutdoorTerrain& terrain, std::uint32_t seed = 0);
 	void initialiseGL();
 	void drawPlant(const PlantInstance& plant, const glm::mat4& view,
-		GLuint modelID, GLuint normalmatrixID) const;
+		GLuint modelID, GLuint normalmatrixID, GLuint tintID) const;
 
 	const std::vector<PlantInstance>& instances() const { return instances_; }
 	std::uint32_t seed() const { return seed_; }
