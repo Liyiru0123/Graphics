@@ -125,6 +125,8 @@
   <ItemGroup>
     <None Include="..\..\..\poslight\poslight\poslight.frag" />
     <None Include="..\..\..\poslight\poslight\poslight.vert" />
+    <None Include="..\..\shaders\outdoor.frag" />
+    <None Include="..\..\shaders\outdoor.vert" />
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="..\..\..\example_objects\example_objects\cube.cpp" />
@@ -160,7 +162,7 @@
   <ImportGroup Label="ExtensionTargets">
   </ImportGroup>
   <ItemGroup>
-    <RuntimeShader Include="$(ProjectDir)..\..\shaders\poslight.vert;$(ProjectDir)..\..\shaders\poslight.frag" />
+    <RuntimeShader Include="$(ProjectDir)..\..\shaders\poslight.vert;$(ProjectDir)..\..\shaders\poslight.frag;$(ProjectDir)..\..\shaders\outdoor.vert;$(ProjectDir)..\..\shaders\outdoor.frag" />
   </ItemGroup>
   <Target Name="CopyRuntimeShaders" AfterTargets="Build">
     <Copy SourceFiles="@(RuntimeShader)" DestinationFolder="$(OutDir)" SkipUnchangedFiles="true" />
