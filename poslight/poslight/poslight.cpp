@@ -325,7 +325,7 @@ void display()
 		for (const PlantInstance& plant : aVegetation.instances())
 			aVegetation.drawPlant(plant, outdoorView, modelID, normalmatrixID);
 
-        cabin::drawRoom(outdoorProjection * outdoorView, float(glfwGetTime()));
+        cabin::drawRoom(outdoorProjection * outdoorView, float(glfwGetTime()),outdoorCameraPosition);
 
 		glUniform1ui(colourmodeID, colourmode);
 		glUniform1ui(attenuationmodeID, attenuationmode);
@@ -451,7 +451,10 @@ static void keyCallback(GLFWwindow* window, int key, int s, int action, int mods
 	{
 		switch (key)
 		{
-		case GLFW_KEY_E:
+		case GLFW_KEY_L:
+            if(outdoorPreview) cabin::ceilingOn=!cabin::ceilingOn;
+            break;
+        case GLFW_KEY_E:
             if(outdoorPreview && glm::length(outdoorCameraPosition-glm::vec3(-5.9f,1.65f,0))<3.f)
                 cabin::open=!cabin::open;
             break;
@@ -613,7 +616,7 @@ int main(int argc, char* argv[])
 	     << "Camera: arrows orbit, Page Up/Down zoom, Home reset camera and light\n"
 	     << "Animation: =/+ faster, - slower, F reverse, Space pause/resume\n"
          << "O outdoor preview, R new terrain, T texture, Y weather, Esc exit\n"
-         << "Cabin: WASD move, E door, mouse or arrows look, Home reset camera" << endl;
+         << "Cabin: WASD move, E door, L ceiling light, mouse or arrows look, Home reset camera" << endl;
     lastFrameTime = glfwGetTime();
 	glw->eventLoop();
 
