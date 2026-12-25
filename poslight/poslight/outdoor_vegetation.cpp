@@ -102,19 +102,19 @@ std::uint32_t OutdoorVegetation::generate(const OutdoorTerrain& terrain, std::ui
 
 	// Keep the numbers moderate while the renderer is being integrated. They
 	// can later be replaced by instanced drawing without changing this API.
-	addPlants(terrain, random, PlantKind::Tree, 45, 1.6f, 3.2f);
-	addPlants(terrain, random, PlantKind::Bush, 70, 0.45f, 1.0f);
-	addPlants(terrain, random, PlantKind::Flower, 110, 0.18f, 0.42f);
+	addPlants(terrain, random, PlantKind::Tree, 64, 1.2f, 2.5f);
+	addPlants(terrain, random, PlantKind::Bush, 58, 0.55f, 1.15f);
+	addPlants(terrain, random, PlantKind::Flower, 120, 0.20f, 0.45f);
 	return seed_;
 }
 
 bool OutdoorVegetation::isReserved(float x, float z) const
 {
 	// Cabin footprint around the origin.
-	if (x >= -9.0f && x <= 9.0f && z >= -7.0f && z <= 7.0f) return true;
+	if (x >= -11.0f && x <= 11.0f && z >= -9.0f && z <= 9.0f) return true;
 
 	// The path leaves the left-hand door towards -X.
-	if (x >= -32.0f && x <= -4.0f && z >= -3.0f && z <= 3.0f) return true;
+	if (x >= -32.0f && x <= -4.0f && z >= -3.5f && z <= 3.5f) return true;
 
 	// Keep the player spawn area clear even if the cabin is later resized.
 	const float spawnDistanceSquared = x * x + (z + 14.0f) * (z + 14.0f);
@@ -130,14 +130,44 @@ void OutdoorVegetation::addPlants(const OutdoorTerrain& terrain, std::mt19937& r
 	std::uniform_real_distribution<float> coordinate(-88.0f, 88.0f);
 	std::uniform_real_distribution<float> scale(minScale, maxScale);
 	std::uniform_real_distribution<float> rotation(0.0f, 6.28318530718f);
+	const int clusterCount = kind == PlantKind::Tree ? 9
+		: (kind == PlantKind::Bush ? 14 : 18);
+	const float clusterSpread = kind == PlantKind::Tree ? 15.0f
+		: (kind == PlantKind::Bush ? 10.0f : 6.0f);
+	std::normal_distribution<float> clusterOffset(0.0f, clusterSpread);
+	std::uniform_int_distribution<int> clusterIndex(0, clusterCount - 1);
+	std::vector<glm::vec2> clusterCentres;
+	clusterCentres.reserve(clusterCount);
+	for (int cluster = 0; cluster < clusterCount; ++cluster)
+	{
+		for (int attempt = 0; attempt < 40; ++attempt)
+		{
+			const float x = coordinate(random);
+			const float z = coordinate(random);
+			if (!isReserved(x, z))
+			{
+				clusterCentres.emplace_back(x, z);
+				break;
+			}
+		}
+	}
 
 	int accepted = 0;
 	int attempts = 0;
-	while (accepted < count && attempts < count * 20)
+	while (accepted < count && attempts < count * 30)
 	{
 		++attempts;
-		const float x = coordinate(random);
-		const float z = coordinate(random);
+		float x = coordinate(random);
+		float z = coordinate(random);
+		// Most samples come from a nearby cluster, with occasional free samples
+		// preserving a natural transition between groups.
+		if (!clusterCentres.empty() && attempts % 5 != 0)
+		{
+			const glm::vec2& centre = clusterCentres[clusterIndex(random)];
+			x = centre.x + clusterOffset(random);
+			z = centre.y + clusterOffset(random);
+		}
+		if (x < -88.0f || x > 88.0f || z < -88.0f || z > 88.0f) continue;
 		if (isReserved(x, z)) continue;
 
 		const float groundHeight = terrain.getGroundHeight(x, z);
@@ -185,19 +215,25 @@ void OutdoorVegetation::initialiseGL()
 		glm::vec4(0.16f, 0.48f, 0.08f, 1.0f)));
 	createMesh(canopyMesh_, makeLowPolyEllipsoid(glm::vec3(0.9f, 1.0f, 0.9f), 4, 8,
 		glm::vec4(0.08f, 0.38f, 0.06f, 1.0f)));
-	createMesh(bushMesh_, makeLowPolyEllipsoid(glm::vec3(0.8f, 0.5f, 0.8f), 3, 8,
-		glm::vec4(0.12f, 0.34f, 0.06f, 1.0f)));
+	createMesh(bushMesh_, makeLowPolyEllipsoid(glm::vec3(0.82f, 0.58f, 0.82f), 4, 10,
+		glm::vec4(0.14f, 0.45f, 0.07f, 1.0f)));
 	createMesh(flowerMesh_, makeLowPolyEllipsoid(glm::vec3(0.24f, 0.16f, 0.24f), 3, 8,
 		glm::vec4(0.92f, 0.40f, 0.08f, 1.0f)));
 }
 
 void OutdoorVegetation::drawPlant(const PlantInstance& plant, const glm::mat4& view,
-	GLuint modelID, GLuint normalmatrixID) const
+	GLuint modelID, GLuint normalmatrixID, GLuint tintID) const
 {
 	if (trunkMesh_.vao == 0) return;
 	const glm::mat4 base = glm::rotate(glm::translate(glm::mat4(1.0f), plant.position),
 		plant.rotationY, glm::vec3(0.0f, 1.0f, 0.0f));
 	const float s = plant.scale;
+	const float tone = 0.5f + 0.5f * std::sin(plant.position.x * 0.17f
+		+ plant.position.z * 0.11f + plant.rotationY * 1.7f);
+	auto setTint = [&](const glm::vec3& tint)
+	{
+		glUniform3fv(tintID, 1, glm::value_ptr(tint));
+	};
 	auto drawMesh = [&](const Mesh& mesh, const glm::mat4& transform)
 	{
 		const glm::mat3 normalMatrix = glm::transpose(glm::inverse(glm::mat3(view * transform)));
@@ -209,24 +245,41 @@ void OutdoorVegetation::drawPlant(const PlantInstance& plant, const glm::mat4& v
 
 	if (plant.kind == PlantKind::Tree)
 	{
+		setTint(glm::vec3(0.92f, 0.78f, 0.62f));
 		drawMesh(trunkMesh_, glm::scale(glm::translate(base, glm::vec3(0.0f, 0.0f, 0.0f)),
 			glm::vec3(0.18f * s, 1.5f * s, 0.18f * s)));
+		setTint(glm::vec3(0.78f + 0.22f * tone, 0.88f + 0.20f * tone,
+			0.58f + 0.22f * tone));
 		drawMesh(canopyMesh_, glm::scale(glm::translate(base, glm::vec3(0.0f, 1.45f * s, 0.0f)),
 			glm::vec3(s, s, s)));
 		drawMesh(canopyMesh_, glm::scale(glm::translate(base,
 			glm::vec3(0.42f * s, 1.65f * s, 0.16f * s)),
 			glm::vec3(0.68f * s, 0.72f * s, 0.68f * s)));
+		drawMesh(canopyMesh_, glm::scale(glm::translate(base,
+			glm::vec3(-0.34f * s, 1.78f * s, -0.20f * s)),
+			glm::vec3(0.56f * s, 0.62f * s, 0.56f * s)));
 	}
 	else if (plant.kind == PlantKind::Bush)
 	{
-		drawMesh(bushMesh_, glm::scale(base, glm::vec3(s, s, s)));
+		setTint(glm::vec3(0.72f + 0.22f * tone, 0.86f + 0.18f * tone,
+			0.52f + 0.24f * tone));
+		// Lift the mesh above the ground and use two overlapping lobes so it
+		// reads as a shrub instead of a half-buried low-poly rock.
+		drawMesh(bushMesh_, glm::scale(glm::translate(base,
+			glm::vec3(0.0f, 0.42f * s, 0.0f)), glm::vec3(s, s, s)));
+		drawMesh(bushMesh_, glm::scale(glm::translate(base,
+			glm::vec3(0.38f * s, 0.52f * s, 0.15f * s)),
+			glm::vec3(0.72f * s, 0.78f * s, 0.72f * s)));
 	}
 	else
 	{
+		setTint(glm::vec3(0.82f + 0.18f * tone, 0.72f + 0.28f * tone,
+			0.62f + 0.30f * tone));
 		drawMesh(stemMesh_, glm::scale(glm::translate(base, glm::vec3(0.0f, 0.0f, 0.0f)),
 			glm::vec3(0.06f * s, 0.6f * s, 0.06f * s)));
 		drawMesh(flowerMesh_, glm::scale(glm::translate(base, glm::vec3(0.0f, 0.6f * s, 0.0f)),
 			glm::vec3(s, s, s)));
 	}
+	setTint(glm::vec3(1.0f));
 	glBindVertexArray(0);
 }

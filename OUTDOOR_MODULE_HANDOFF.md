@@ -4,7 +4,7 @@
 
 - Repository: https://github.com/Liyiru0123/Graphics.git
 - Branch: codex/assignment2-outdoor
-- Latest commit: 9eaccfd Add procedural stream and weather effects
+- Latest commit: 93868f2 Make the doorway path visible with grass texture
 - Outdoor source changes are committed and pushed.
 - Local report and course-material files are intentionally uncommitted.
 
@@ -87,7 +87,7 @@ Use aTerrain.getGroundHeight(cameraX, cameraZ) + 1.7f for first-person ground fo
 
 ## Controls
 
-- O toggles the old workcell and outdoor preview. This is a debug transition. The final build should use the cabin door transition as the main indoor/outdoor route.
+- O toggles the old workcell and outdoor preview. The cabin door is the main indoor/outdoor route.
 - WASD moves. Arrow keys look. Home resets the outdoor camera.
 - R regenerates terrain, vegetation, stream and weather.
 - T toggles the grass texture.
@@ -115,10 +115,10 @@ The Visual Studio project includes outdoor_water.cpp and outdoor_water.h:
 The current outdoor layout assumes:
 
 - cabin centre near world position (0, 0, 0)
-- cabin footprint approximately X [-8, 8], Z [-6, 6]
+- cabin footprint approximately X [-6, 6], Z [-5, 5]
 - door on the negative-X side
 - path extending from the door toward negative X
-- outdoor spawn near (0, -18)
+- outdoor spawn starts inside the cabin near (0, 0)
 
 If the cabin position, footprint or door direction changes, update OutdoorTerrain::flatAreaBlend(), OutdoorVegetation::isReserved(), the cabin collision and door transition code, and the player spawn/reset position together. Use the same terrain height query for the first-person controller.
 
@@ -141,7 +141,7 @@ From the repository root, build the postlight project in Visual Studio or with:
 
     MSBuild.exe first_programs\\graphics_examples\\graphics_examples.sln /t:postlight:Rebuild /p:Configuration=Debug /p:Platform=x64 /p:GenerateDebugInformation=false /p:LinkIncremental=false /m
 
-The current build succeeds. Existing warnings come from supplied example object and GLFW libraries. The program has launched successfully after the stream and weather changes. Before the final video, walk to the stream and demonstrate R, T and Y briefly.
+The current build succeeds. Existing warnings come from supplied example object and GLFW libraries. The program has launched successfully after the cabin integration, door collision fix, stream and weather changes. Before the final video, walk to the stream and demonstrate R, T and Y briefly.
 
 ## Cabin integration
 

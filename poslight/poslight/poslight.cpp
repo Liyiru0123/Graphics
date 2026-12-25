@@ -71,7 +71,7 @@ static float cameraDistance = 4.0f;
 /* Uniforms*/
 GLuint modelID, viewID, projectionID, lightposID, normalmatrixID;
 GLuint colourmodeID, emitmodeID, attenuationmodeID;
-GLuint fogmodeID, fogdensityID, fogcolorID, texturemodeID, terrainTextureID;
+GLuint fogmodeID, fogdensityID, fogcolorID, texturemodeID, terrainTextureID, tintID;
 GLuint textureOffsetID;
 
 GLfloat aspect_ratio;		/* Aspect ratio of the window defined in the reshape callback*/
@@ -169,6 +169,7 @@ void init(GLWrapper *glw)
 	fogdensityID = glGetUniformLocation(program, "fogdensity");
 	fogcolorID = glGetUniformLocation(program, "fogcolor");
 	texturemodeID = glGetUniformLocation(program, "texturemode");
+	tintID = glGetUniformLocation(program, "objectTint");
 	terrainTextureID = glGetUniformLocation(program, "terrainTexture");
 	textureOffsetID = glGetUniformLocation(program, "textureOffset");
 	viewID = glGetUniformLocation(program, "view");
@@ -186,7 +187,9 @@ void init(GLWrapper *glw)
 	aVegetation.generate(aTerrain, aTerrain.seed());
 	aWater.regenerate(aTerrain);
 	aWater.initialiseGL();
-	outdoorFogEnabled = (aTerrain.seed() & 1u) != 0u;
+		// Start with a readable clear view. Y still enables the mist mode, and R
+		// can select a different weather state for a procedural demonstration.
+		outdoorFogEnabled = false;
 	resetOutdoorCamera();
 	cout << "Outdoor terrain seed: " << aTerrain.seed() << endl;
 }
@@ -249,6 +252,7 @@ void display()
 	glUniform1f(fogdensityID, 0.015f);
 	glUniform3f(fogcolorID, 0.42f, 0.55f, 0.65f);
 	glUniform1ui(texturemodeID, 0);
+	glUniform3f(tintID, 1.0f, 1.0f, 1.0f);
 	glUniform1i(terrainTextureID, 0);
 	glUniformMatrix4fv(viewID, 1, GL_FALSE, &view[0][0]);
 	glUniformMatrix4fv(projectionID, 1, GL_FALSE, &projection[0][0]);
@@ -315,7 +319,8 @@ void display()
 
 		// The stream uses the same shader and a separate mipmapped texture. Its
 		// texture coordinates scroll slowly to suggest flowing water.
-		glUniform1ui(texturemodeID, 1u);
+		// Texture mode 2 is reserved for the water texture. Mode 1 is grass.
+		glUniform1ui(texturemodeID, 2u);
 		glUniform2f(textureOffsetID, 0.0f,
 			static_cast<float>(std::fmod(glfwGetTime() * 0.035, 1.0)));
 		aWater.draw();
@@ -323,7 +328,7 @@ void display()
 
 		glUniform1ui(texturemodeID, 0);
 		for (const PlantInstance& plant : aVegetation.instances())
-			aVegetation.drawPlant(plant, outdoorView, modelID, normalmatrixID);
+			aVegetation.drawPlant(plant, outdoorView, modelID, normalmatrixID, tintID);
 
         cabin::drawRoom(outdoorProjection * outdoorView, float(glfwGetTime()),outdoorCameraPosition);
 
@@ -451,12 +456,31 @@ static void keyCallback(GLFWwindow* window, int key, int s, int action, int mods
 	{
 		switch (key)
 		{
-		case GLFW_KEY_L:
-            if(outdoorPreview) cabin::ceilingOn=!cabin::ceilingOn;
+        case GLFW_KEY_F2:
+        case GLFW_KEY_L:
+            if(outdoorPreview){
+                cabin::ceilingOn=!cabin::ceilingOn;
+                glfwSetWindowTitle(window,cabin::ceilingOn?"Mountain Cabin | Light ON":"Mountain Cabin | Light OFF");
+            }
             break;
-        case GLFW_KEY_E:
-            if(outdoorPreview && glm::length(outdoorCameraPosition-glm::vec3(-5.9f,1.65f,0))<3.f)
-                cabin::open=!cabin::open;
+        case GLFW_KEY_G:
+            if(outdoorPreview && std::abs(outdoorCameraPosition.x)<3.4f &&
+               std::abs(outdoorCameraPosition.z+4.9f)<5.1f){
+                cabin::windowOpen=!cabin::windowOpen;
+                glfwSetWindowTitle(window,cabin::windowOpen?"Mountain Cabin | Window open":"Mountain Cabin | Window closed");
+            }
+            break;
+		case GLFW_KEY_E:
+            if(outdoorPreview)
+            {
+                const glm::vec2 doorDelta(outdoorCameraPosition.x + 5.9f,
+                    outdoorCameraPosition.z + 1.0f);
+                if(glm::length(doorDelta) < 3.0f)
+                {
+                    cabin::open=!cabin::open;
+                    cout << "Cabin door: " << (cabin::open ? "open" : "closed") << endl;
+                }
+            }
             break;
         case GLFW_KEY_EQUAL:
 			animationSpeed = std::min(3.0, animationSpeed + 0.25);
@@ -592,7 +616,7 @@ int main(int argc, char* argv[])
 		return 1;
 	}
 
-	GLWrapper *glw = new GLWrapper(1024, 768, "Assembly Workcell");
+	GLWrapper *glw = new GLWrapper(1024, 768, "Assignment 2 - Mountain Cabin");
 
 	// glad: load all OpenGL function pointers
 	// ---------------------------------------
@@ -611,12 +635,12 @@ int main(int argc, char* argv[])
 
 	init(glw);
 
-	cout << "Assembly Workcell\n"
+	cout << "Assignment 2 - Mountain Cabin\n"
 	     << "Light: A/D left/right, W/S up/down, Q/E depth\n"
 	     << "Camera: arrows orbit, Page Up/Down zoom, Home reset camera and light\n"
 	     << "Animation: =/+ faster, - slower, F reverse, Space pause/resume\n"
          << "O outdoor preview, R new terrain, T texture, Y weather, Esc exit\n"
-         << "Cabin: WASD move, E door, L ceiling light, mouse or arrows look, Home reset camera" << endl;
+         << "Cabin: WASD move, E door, G window, L/F2 ceiling light, mouse or arrows look, Home reset camera" << endl;
     lastFrameTime = glfwGetTime();
 	glw->eventLoop();
 

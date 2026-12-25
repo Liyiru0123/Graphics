@@ -14,7 +14,14 @@ GLuint program,fire,vao;
 float angle=0,press=0;
 GLuint shadowMap,shadowBuffer;
 bool open=false;
-bool ceilingOn=true;
+bool ceilingOn=true,windowOpen=false;
+float sashAngle=0;
+
+// Both middle leaves swing outward, away from the reading bench.
+glm::mat4 sash(float side){
+    auto pivot=glm::translate(glm::mat4(1),vec3(side*1.5f,2.45,-4.9));
+    return glm::rotate(pivot,-side*sashAngle,vec3(0,1,0));
+}
 struct Box { vec3 center, size, color; bool solid; int fabric=0; };
 std::vector<Box> room;
 const vec3 wood(.43,.23,.11), dark(.22,.11,.06), cream(.94,.82,.62), red(.56,.16,.11);
@@ -64,17 +71,17 @@ void buildRoom(){
     for(float x:{-.365f,.365f}) for(float z:{-.365f,.365f})
         box({x,3.84,z},{.043,.53,.043},iron);
     // Masonry stack above the hearth, with an open flue and a stone cap.
-    for(int row=0;row<9;row++){
+    for(int row=0;row<15;row++){
         float y=5.104f+.21f*row;
         for(float side:{-1.f,1.f}){
             box({5.2f+side*.45f,y,0},{.2,.201,1.12},vec3(.48,.235,.145)*(row%2?.92f:1.f));
             box({5.2,y,side*.46f},{.7,.201,.2},{.45,.205,.126});
         }
     }
-    box({5.2,6.81,0},{.7,.02,.71},iron);
+    box({5.2,8.07,0},{.7,.02,.71},iron);
     for(float side:{-1.f,1.f}){
-        box({5.2f+side*.52f,6.99,0},{.32,.16,1.36},iron);
-        box({5.2,6.99,side*.52f},{.72,.16,.32},iron);
+        box({5.2f+side*.52f,8.25,0},{.32,.16,1.36},iron);
+        box({5.2,8.25,side*.52f},{.72,.16,.32},iron);
         float z=side*1.76f;
         box({-6.14,1.94,z},{.095,.67,.24},iron);
         box({-6.34,1.84,z},{.42,.09,.1},iron);
@@ -103,7 +110,8 @@ void buildRoom(){
         // Each panel is a continuous rippled satin surface.
         box({side*3.03f,2.34,-4.32},{1.1,3.4,.08},{.09,.34,.36},false,5);
     }
-    box({0,2.8,-4.83},{6,.075,.11},wood);
+    for(float side:{-1.f,1.f})
+        box({side*2.25f,2.8,-4.83},{1.5,.075,.11},wood);
     box({0,4.12,-4.36},{7.6,.09,.09},dark);
     // Window seat, cushions, woven runner.
     box({0,.31,-3.98},{4.6,.62,1.05},dark,true);
@@ -164,7 +172,10 @@ bool nearDoor(vec3 p,float angle,float radius){
 bool blocked(vec3 p,float angle){
     for(auto& b:room)
         if(b.solid && std::abs(p.x-b.center.x)<b.size.x*.5+.22 && std::abs(p.z-b.center.z)<b.size.z*.5+.22) return true;
-    return nearDoor(p,angle,.22f);
+    // The door itself is the only moving collision. Once it has swung open,
+    // the doorway must become traversable so the cabin connects to the meadow.
+    const bool doorOpen = angle > 0.65f;
+    return !doorOpen && nearDoor(p,angle,.22f);
 }
 
 // Compile a shader and print driver diagnostics.
@@ -196,7 +207,11 @@ void main(){
     a*=(gl_VertexID/(fabric<=0?6:1944))%2==0?1.0:-1.0;
     vec3 q=a+b*t.x+c*t.y;
     vec3 normal=a;
-    if(fabric==5){
+    if(fabric==-4){
+        // Narrow both gable end walls towards the ridge.
+        q.z*=.5*(1.-q.y);
+        if(a.z!=0.) normal=normalize(vec3(0,.5,a.z));
+    } else if(fabric==5){
         float u=q.x*9.425;
         float drape=.93-.07*q.y;
 
@@ -229,6 +244,7 @@ uniform sampler2DShadow depthTex;
 uniform bool depthPass;
 uniform vec3 color,eyePos;
 uniform bool ceilingOn;
+uniform float sashAngle;
 uniform float time;
 out vec4 pixel;
 float hash(vec2 p){return fract(sin(dot(p,vec2(41.7,289.1)))*43758.54);}
@@ -245,13 +261,13 @@ void main(){
     // Two-sided glass: edge tint, grazing reflections and a soft lamp highlight.
     if(fabric==-3){
         vec3 view=normalize(eyePos-p);
-        float fresnel=pow(1.-abs(view.z),4.);
+        float fresnel=pow(1.-abs(dot(n,view)),4.);
         vec2 edge=min(vec2(.75,1.35)-abs(vec2(mod(p.x,1.5)-.75,p.y-2.45)),
                       vec2(3.-abs(p.x),abs(p.y-2.8)));
         float rim=1.-smoothstep(.025,.12,min(edge.x,edge.y));
         float streak=abs(fract((p.x-.47*p.y+view.x*.9)*.66667)-.5);
         float shine=.075*(1.-smoothstep(.035,.15,streak));
-        vec3 reflection=reflect(-view,vec3(0,0,1));
+        vec3 reflection=reflect(-view,n);
         vec3 source=eyePos.z>p.z?vec3(0,3.84,0):vec3(4,7,-14);
         float spec=pow(max(dot(reflection,normalize(source-p)),0.),350.);
         if(eyePos.z>p.z && !ceilingOn) spec=0.;
@@ -305,7 +321,9 @@ void main(){
     float glow=1.5*max(dot(n,normalize(lamp)),0.)/(1.+dot(lamp,lamp));
     vec3 pane=p+vec3(.42,.68,-1.)*(p.z+4.85);
     float sun=(1.-smoothstep(2.85,3.,abs(pane.x)))*(1.-smoothstep(1.26,1.38,abs(pane.y-2.45)));
-    sun*=smoothstep(.02,.075,abs(mod(pane.x+.75,1.5)-.75))*smoothstep(.02,.08,abs(pane.y-2.8));
+    float frame=abs(mod(pane.x+.75,1.5)-.75);
+    if(abs(pane.x)<1.5) frame=min(1.5-abs(pane.x),abs(pane.x)-.04);
+    sun*=smoothstep(.01,.06,frame)*smoothstep(.02,.08,abs(pane.y-2.8));
     float ao=.64+.36*smoothstep(0.,.6,min(5.-abs(p.z),6.-abs(p.x)));
     if(abs(n.y)<.5) ao*=.65+.35*smoothstep(0.,.5,p.y);
     // Sample a directional depth map for moving and stationary occluders.
@@ -407,12 +425,16 @@ void init(){
 }
 
 void updateDoor(vec3 eye,float dt){
+    float target=windowOpen?1.38f:0.f;
+    sashAngle+=glm::clamp(target-sashAngle,-1.7f*dt,1.7f*dt);
     // Depress the lever before moving the leaf, then release it at the stop.
     bool turning=open ? angle<1.5707963f : angle>0.f;
     press=glm::clamp(press+(turning?6.f:-5.f)*dt,0.f,1.f);
     if(press<1.f) return;
     float next=std::max(0.f,std::min(1.5707963f,angle+(open?2.f:-2.f)*dt));
-    if(!nearDoor(eye,next,.22f)) angle=next;
+    // Let the door open while the player is near it. When closing, keep it
+    // open if the player is in the sweep so the animation cannot trap them.
+    if(open || !nearDoor(eye,next,.35f)) angle=next;
 }
 
 // Select a safe adjacent waypoint or detour onto the foot of the bed.
@@ -534,6 +556,7 @@ void drawFurniture(const glm::mat4& vp,float now,bool depth){
     glBindVertexArray(vao);
         glUseProgram(program);
         glUniformMatrix4fv(glGetUniformLocation(program,"vp"),1,GL_FALSE,&vp[0][0]);
+        glUniform1f(glGetUniformLocation(program,"sashAngle"),sashAngle);
         glUniform1i(glGetUniformLocation(program,"ceilingOn"),ceilingOn);
         glUniform1f(glGetUniformLocation(program,"time"),now);
         auto draw=[&](Box b, glm::mat4 parent){
@@ -547,6 +570,30 @@ void drawFurniture(const glm::mat4& vp,float now,bool depth){
             // The shadow camera is inside the shell. Exclude the roof and walls.
             if(depth && (b.center.y>4.4f || b.size.y>=4.8f || b.center.z<-4.79f)) continue;
             draw(b,glm::mat4(1));
+        }
+        for(float side:{-1.f,1.f}){
+            auto leaf=sash(side);
+            for(float y:{-1.305f,.35f,1.305f})
+                draw({{-side*.75f,y,0},{1.49,.078,.096},wood},leaf);
+            draw({{-side*1.46f,0,0},{.074,2.68,.1},dark},leaf);
+            draw({{-side*1.396f,-.19,.08},{.04,.21,.064},{.85,.51,.17}},leaf);
+        }
+        if(!depth){
+            const vec3 tile(.157,.195,.2);
+            for(float side:{-1.f,1.f}){
+                draw({{side*5.91f,6.1,0},{.18,2.2,10},wood,false,-4},glm::mat4(1));
+                auto slope=glm::rotate(glm::translate(glm::mat4(1),vec3(0,7.2,0)),
+                    side*.41451f,vec3(1,0,0));
+                draw({{0,0,side*3.17f},{13.5,.2,6.36},tile},slope);
+                draw({{0,0,side*6.34f},{13.61,.32,.16},dark},slope);
+                for(float x:{-6.62f,6.62f})
+                    draw({{x,0,side*3.19f},{.23,.34,6.42},dark},slope);
+                for(int i=-6;i<=6;i++)
+                    draw({{float(i),-.156,side*5.85f},{.14,.18,1.25},wood},slope);
+                for(int i=1;i<13;i++)
+                    draw({{0,.102,side*i*.49f},{13.36,.037,.049},tile*.69f},slope);
+            }
+            draw({{0,7.29,0},{13.65,.21,.35},dark},glm::mat4(1));
         }
         drawCat(now,draw);
         auto hinge=glm::rotate(glm::translate(glm::mat4(1),vec3(-5.9,0,-1)),angle,vec3(0,1,0));
@@ -597,10 +644,15 @@ void drawRoom(const glm::mat4& vp,float now,vec3 eyePos=vec3(0,1.65,0)){
         // Use one face of the procedural box to avoid blending the glass twice.
         glBlendFunc(GL_SRC_ALPHA,GL_ONE_MINUS_SRC_ALPHA);
         glUseProgram(program);
-        glm::mat4 glass=glm::scale(glm::translate(glm::mat4(1),vec3(0,2.45,-4.915)),vec3(6,2.7,.03));
-        glUniformMatrix4fv(glGetUniformLocation(program,"model"),1,GL_FALSE,&glass[0][0]);
         glUniform1i(glGetUniformLocation(program,"fabric"),-3);
-        glDrawArrays(GL_TRIANGLES,24,6);
+        for(float side:{-1.f,1.f}){
+            for(bool moving:{false,true}){
+                auto panel=moving?sash(side):glm::translate(glm::mat4(1),vec3(side*1.5f,2.45,-4.9));
+                auto glass=glm::scale(glm::translate(panel,vec3((moving?-.75f:.75f)*side,0,-.015)),vec3(1.5,2.7,.03));
+                glUniformMatrix4fv(glGetUniformLocation(program,"model"),1,GL_FALSE,&glass[0][0]);
+                glDrawArrays(GL_TRIANGLES,24,6);
+            }
+        }
         glDepthMask(GL_TRUE);
         glDisable(GL_BLEND);
     glBindVertexArray(0);
