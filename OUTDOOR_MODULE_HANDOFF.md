@@ -4,7 +4,7 @@
 
 - Repository: https://github.com/Liyiru0123/Graphics.git
 - Branch: codex/assignment2-outdoor
-- Latest commit: 97fd834 Bring mountain ridge closer to cabin
+- Latest commit: 2896d49 Polish cabin transition and outdoor presentation
 - Outdoor source changes are committed and pushed.
 - Local report and course-material files are intentionally uncommitted.
 
