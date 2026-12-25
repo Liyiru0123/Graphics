@@ -3,6 +3,83 @@
 #include <chrono>
 #include <cmath>
 #include <random>
+#include <vector>
+
+#include <glm/gtc/matrix_transform.hpp>
+#include <glm/gtc/type_ptr.hpp>
+
+namespace
+{
+constexpr float Pi = 3.14159265358979323846f;
+
+void addVertex(std::vector<float>& vertices, const glm::vec3& position,
+	const glm::vec4& colour, const glm::vec3& normal)
+{
+	vertices.insert(vertices.end(), { position.x, position.y, position.z,
+		colour.r, colour.g, colour.b, colour.a,
+		normal.x, normal.y, normal.z });
+}
+
+void addTriangle(std::vector<float>& vertices, const glm::vec3& a,
+	const glm::vec3& b, const glm::vec3& c, const glm::vec4& colour)
+{
+	const glm::vec3 normal = glm::normalize(glm::cross(b - a, c - a));
+	addVertex(vertices, a, colour, normal);
+	addVertex(vertices, b, colour, normal);
+	addVertex(vertices, c, colour, normal);
+}
+
+std::vector<float> makeCylinder(float radius, float height, int segments,
+	const glm::vec4& colour)
+{
+	std::vector<float> vertices;
+	const glm::vec3 bottom(0.0f, 0.0f, 0.0f);
+	const glm::vec3 top(0.0f, height, 0.0f);
+	for (int i = 0; i < segments; ++i)
+	{
+		const float a0 = 2.0f * Pi * static_cast<float>(i) / segments;
+		const float a1 = 2.0f * Pi * static_cast<float>(i + 1) / segments;
+		const glm::vec3 p0(radius * std::cos(a0), 0.0f, radius * std::sin(a0));
+		const glm::vec3 p1(radius * std::cos(a1), 0.0f, radius * std::sin(a1));
+		const glm::vec3 q0(radius * std::cos(a0), height, radius * std::sin(a0));
+		const glm::vec3 q1(radius * std::cos(a1), height, radius * std::sin(a1));
+		addTriangle(vertices, p0, p1, q1, colour);
+		addTriangle(vertices, p0, q1, q0, colour);
+		addTriangle(vertices, bottom, p1, p0, colour);
+		addTriangle(vertices, top, q0, q1, colour);
+	}
+	return vertices;
+}
+
+std::vector<float> makeLowPolyEllipsoid(const glm::vec3& radii, int rings,
+	int segments, const glm::vec4& colour)
+{
+	std::vector<float> vertices;
+	for (int ring = 0; ring < rings; ++ring)
+	{
+		const float phi0 = -0.5f * Pi + Pi * static_cast<float>(ring) / rings;
+		const float phi1 = -0.5f * Pi + Pi * static_cast<float>(ring + 1) / rings;
+		for (int segment = 0; segment < segments; ++segment)
+		{
+			const float t0 = 2.0f * Pi * static_cast<float>(segment) / segments;
+			const float t1 = 2.0f * Pi * static_cast<float>(segment + 1) / segments;
+			auto point = [&](float phi, float theta)
+			{
+				return glm::vec3(radii.x * std::cos(phi) * std::cos(theta),
+					radii.y * std::sin(phi),
+					radii.z * std::cos(phi) * std::sin(theta));
+			};
+			const glm::vec3 a = point(phi0, t0);
+			const glm::vec3 b = point(phi0, t1);
+			const glm::vec3 c = point(phi1, t1);
+			const glm::vec3 d = point(phi1, t0);
+			addTriangle(vertices, a, b, c, colour);
+			addTriangle(vertices, a, c, d, colour);
+		}
+	}
+	return vertices;
+}
+}
 
 std::uint32_t OutdoorVegetation::generate(const OutdoorTerrain& terrain, std::uint32_t seed)
 {
@@ -63,4 +140,79 @@ void OutdoorVegetation::addPlants(const OutdoorTerrain& terrain, std::mt19937& r
 		instances_.push_back({ kind, glm::vec3(x, groundHeight, z), scale(random), rotation(random) });
 		++accepted;
 	}
+}
+
+void OutdoorVegetation::createMesh(Mesh& mesh, const std::vector<float>& vertices)
+{
+	if (vertices.empty()) return;
+	glGenVertexArrays(1, &mesh.vao);
+	glGenBuffers(1, &mesh.vbo);
+	glBindVertexArray(mesh.vao);
+	glBindBuffer(GL_ARRAY_BUFFER, mesh.vbo);
+	glBufferData(GL_ARRAY_BUFFER,
+		static_cast<GLsizeiptr>(vertices.size() * sizeof(float)),
+		vertices.data(), GL_STATIC_DRAW);
+	const GLsizei stride = static_cast<GLsizei>(10 * sizeof(float));
+	glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, stride, reinterpret_cast<void*>(0));
+	glEnableVertexAttribArray(0);
+	glVertexAttribPointer(1, 4, GL_FLOAT, GL_FALSE, stride,
+		reinterpret_cast<void*>(3 * sizeof(float)));
+	glEnableVertexAttribArray(1);
+	glVertexAttribPointer(2, 3, GL_FLOAT, GL_FALSE, stride,
+		reinterpret_cast<void*>(7 * sizeof(float)));
+	glEnableVertexAttribArray(2);
+	mesh.vertexCount = static_cast<GLsizei>(vertices.size() / 10);
+	glBindVertexArray(0);
+}
+
+void OutdoorVegetation::initialiseGL()
+{
+	if (trunkMesh_.vao != 0) return;
+	createMesh(trunkMesh_, makeCylinder(0.32f, 1.0f, 8,
+		glm::vec4(0.30f, 0.14f, 0.05f, 1.0f)));
+	createMesh(stemMesh_, makeCylinder(0.10f, 1.0f, 6,
+		glm::vec4(0.16f, 0.48f, 0.08f, 1.0f)));
+	createMesh(canopyMesh_, makeLowPolyEllipsoid(glm::vec3(0.9f, 1.0f, 0.9f), 4, 8,
+		glm::vec4(0.08f, 0.38f, 0.06f, 1.0f)));
+	createMesh(bushMesh_, makeLowPolyEllipsoid(glm::vec3(0.8f, 0.5f, 0.8f), 3, 8,
+		glm::vec4(0.12f, 0.34f, 0.06f, 1.0f)));
+	createMesh(flowerMesh_, makeLowPolyEllipsoid(glm::vec3(0.24f, 0.16f, 0.24f), 3, 8,
+		glm::vec4(0.92f, 0.40f, 0.08f, 1.0f)));
+}
+
+void OutdoorVegetation::drawPlant(const PlantInstance& plant, const glm::mat4& view,
+	GLuint modelID, GLuint normalmatrixID) const
+{
+	if (trunkMesh_.vao == 0) return;
+	const glm::mat4 base = glm::rotate(glm::translate(glm::mat4(1.0f), plant.position),
+		plant.rotationY, glm::vec3(0.0f, 1.0f, 0.0f));
+	const float s = plant.scale;
+	auto drawMesh = [&](const Mesh& mesh, const glm::mat4& transform)
+	{
+		const glm::mat3 normalMatrix = glm::transpose(glm::inverse(glm::mat3(view * transform)));
+		glUniformMatrix4fv(modelID, 1, GL_FALSE, glm::value_ptr(transform));
+		glUniformMatrix3fv(normalmatrixID, 1, GL_FALSE, glm::value_ptr(normalMatrix));
+		glBindVertexArray(mesh.vao);
+		glDrawArrays(GL_TRIANGLES, 0, mesh.vertexCount);
+	};
+
+	if (plant.kind == PlantKind::Tree)
+	{
+		drawMesh(trunkMesh_, glm::scale(glm::translate(base, glm::vec3(0.0f, 0.0f, 0.0f)),
+			glm::vec3(0.18f * s, 1.5f * s, 0.18f * s)));
+		drawMesh(canopyMesh_, glm::scale(glm::translate(base, glm::vec3(0.0f, 1.45f * s, 0.0f)),
+			glm::vec3(s, s, s)));
+	}
+	else if (plant.kind == PlantKind::Bush)
+	{
+		drawMesh(bushMesh_, glm::scale(base, glm::vec3(s, s, s)));
+	}
+	else
+	{
+		drawMesh(stemMesh_, glm::scale(glm::translate(base, glm::vec3(0.0f, 0.0f, 0.0f)),
+			glm::vec3(0.06f * s, 0.6f * s, 0.06f * s)));
+		drawMesh(flowerMesh_, glm::scale(glm::translate(base, glm::vec3(0.0f, 0.6f * s, 0.0f)),
+			glm::vec3(s, s, s)));
+	}
+	glBindVertexArray(0);
 }
