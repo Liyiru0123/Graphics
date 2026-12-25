@@ -102,9 +102,9 @@ std::uint32_t OutdoorVegetation::generate(const OutdoorTerrain& terrain, std::ui
 
 	// Keep the numbers moderate while the renderer is being integrated. They
 	// can later be replaced by instanced drawing without changing this API.
-	addPlants(terrain, random, PlantKind::Tree, 45, 1.6f, 3.2f);
-	addPlants(terrain, random, PlantKind::Bush, 70, 0.45f, 1.0f);
-	addPlants(terrain, random, PlantKind::Flower, 110, 0.18f, 0.42f);
+	addPlants(terrain, random, PlantKind::Tree, 64, 1.2f, 2.5f);
+	addPlants(terrain, random, PlantKind::Bush, 105, 0.42f, 0.95f);
+	addPlants(terrain, random, PlantKind::Flower, 180, 0.22f, 0.50f);
 	return seed_;
 }
 
@@ -216,6 +216,9 @@ void OutdoorVegetation::drawPlant(const PlantInstance& plant, const glm::mat4& v
 		drawMesh(canopyMesh_, glm::scale(glm::translate(base,
 			glm::vec3(0.42f * s, 1.65f * s, 0.16f * s)),
 			glm::vec3(0.68f * s, 0.72f * s, 0.68f * s)));
+		drawMesh(canopyMesh_, glm::scale(glm::translate(base,
+			glm::vec3(-0.34f * s, 1.78f * s, -0.20f * s)),
+			glm::vec3(0.56f * s, 0.62f * s, 0.56f * s)));
 	}
 	else if (plant.kind == PlantKind::Bush)
 	{

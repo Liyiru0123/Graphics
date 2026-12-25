@@ -186,7 +186,9 @@ void init(GLWrapper *glw)
 	aVegetation.generate(aTerrain, aTerrain.seed());
 	aWater.regenerate(aTerrain);
 	aWater.initialiseGL();
-	outdoorFogEnabled = (aTerrain.seed() & 1u) != 0u;
+		// Start with a readable clear view. Y still enables the mist mode, and R
+		// can select a different weather state for a procedural demonstration.
+		outdoorFogEnabled = false;
 	resetOutdoorCamera();
 	cout << "Outdoor terrain seed: " << aTerrain.seed() << endl;
 }
