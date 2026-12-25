@@ -8,9 +8,13 @@
 #include <cstdio>
 #include <vector>
 #include <random>
+// External mesh and rig integration, OpenAI Codex assisted, 2026-12-25.
+#include "cabin_models.h"
 namespace cabin {
 using glm::vec3;
 GLuint program,fire,vao;
+Model wardrobe,pet;
+const vec3 wardrobeBase(-2.f,.006f,4.15f);
 float angle=0,press=0;
 GLuint shadowMap,shadowBuffer;
 bool open=false;
@@ -48,21 +52,13 @@ void buildRoom(){
     for(float z:{-4.f,-2.f,0.f,2.f,4.f}) box({0,4.62,z},{11.6,.36,.24},dark);
     box({0,.015,0},{5,.03,3.6},red);
     for(float z:{-1.6f,1.6f}) box({0,.034,z},{4.8,.01,.07},cream);
-    // Bed and wardrobe placeholders for the two imported meshes.
+    // Bed frame supports the procedural bedding.
     box({3.6,.35,3.35},{2.5,.7,2.7},dark,true);
     // Rounded mattress, quilt and two lofted pillows.
     box({3.6,.84,3.35},{2.51,.35,2.71},cream,false,1);
     box({3.6,1.018,2.96},{2.56,.28,2.01},{.14,.38,.36},false,2);
     for(float x:{3.f,4.2f}) box({x,1.14,4.19},{1.17,.43,.77},cream,false,3);
-    // Painted blue-grey panels, raised rails and brass pulls.
-    const vec3 walnutFrame(.21,.092,.042), oakPanel(.655,.396,.206), brass(.96,.63,.21);
-    box({-2,1.45,4.2},{2.6,2.9,1.1},walnutFrame,true);
-    for(float y:{.12f,2.87f}) box({-2,y,4.16},{2.76,.16,1.29},walnutFrame);
-    for(float x:{-2.62f,-1.38f}){
-        box({x,1.45,3.62},{1.2,2.7,.1},walnutFrame);
-        for(float y:{.65f,1.95f}) box({x,y,3.56},{.96,y<1?.72f:1.58f,.04},oakPanel,false,-1);
-        box({x< -2?-2.15f:-1.85f,1.4,3.49},{.048,.36,.1},brass);
-    }
+    const vec3 brass(.96,.63,.21);
     // Suspended lantern with a frosted diffuser and metal rails.
     const vec3 iron(.095,.078,.065);
     box({0,4.44,0},{.053,.75,.053},iron);
@@ -170,6 +166,9 @@ bool nearDoor(vec3 p,float angle,float radius){
 
 // Test horizontal player clearance.
 bool blocked(vec3 p,float angle){
+    // A footprint for collision only. All visible panels come from the GLB.
+    if(std::abs(p.x-wardrobeBase.x)<1.4f+.22f &&
+       p.z>wardrobeBase.z-.727f-.22f && p.z<wardrobeBase.z+.58f+.22f) return true;
     for(auto& b:room)
         if(b.solid && std::abs(p.x-b.center.x)<b.size.x*.5+.22 && std::abs(p.z-b.center.z)<b.size.z*.5+.22) return true;
     // The door itself is the only moving collision. Once it has swung open,
@@ -194,10 +193,34 @@ GLuint makeProgram(){
     GLuint program=glCreateProgram();
     glAttachShader(program,compile(GL_VERTEX_SHADER,R"(#version 330 core
 uniform mat4 vp,model;
+uniform int asset;
+uniform mat4 bones[32];
+layout(location=0) in vec3 meshPos;
+layout(location=1) in vec3 meshNormal;
+layout(location=2) in vec3 meshColour;
+layout(location=3) in vec2 meshUV;
+layout(location=4) in vec4 joints;
+layout(location=5) in vec4 weights;
+out vec3 importedColour;
+out vec2 importedUV;
 uniform int fabric;
 out vec3 localPos;
-out vec3 world,n;
+out vec3 world,surfaceNormal;
 void main(){
+    if(asset!=0){
+        mat4 m=model;
+        if(asset==2){
+            ivec4 j=ivec4(joints);
+            m*=weights.x*bones[j.x]+weights.y*bones[j.y]+weights.z*bones[j.z]+weights.w*bones[j.w];
+        }
+        importedColour=meshColour;
+        importedUV=meshUV;
+        localPos=meshPos;
+        world=(m*vec4(meshPos,1)).xyz;
+        surfaceNormal=normalize(transpose(inverse(mat3(m)))*meshNormal);
+        gl_Position=vp*vec4(world,1);
+        return;
+    }
     int axis=gl_VertexID/(fabric<=0?12:3888);
     vec3 a=mat3(1)[axis], b=mat3(1)[(axis+1)%3], c=mat3(1)[(axis+2)%3];
     vec2 uv[6]=vec2[6](vec2(-1,-1),vec2(1,-1),vec2(1,1),vec2(-1,-1),vec2(1,1),vec2(-1,1));
@@ -219,25 +242,25 @@ void main(){
         normal=vec3(-25.45*cos(u)*drape,0,1);
         if(a.z<0.) normal=-normal;
         if(a.z==0.) normal=a;
-    } else if(fabric==6){
-        // Taper ear geometry to an outward pointing tip.
-        q.x=q.x*(.535-.465*q.y)+.18*q.y;
-        q.z*=.65-.35*q.y;
-        normal=normalize(vec3(a.x,a.y+.5*abs(a.x),a.z));
     } else if(fabric>0){
         // A superellipsoid has a convex centre and continuous curved edges.
-        float k=fabric==4?2.25:fabric==3?3.1:(fabric==2?6.:9.);
+        float k=fabric==3?3.1:(fabric==2?6.:9.);
         vec3 powers=pow(abs(q),vec3(k));
         q/=pow(dot(powers,vec3(1)),1./k);
         normal=sign(q)*pow(abs(q),vec3(k-1.));
     }
     localPos=q;
     world=(model*vec4(q*.5,1)).xyz;
-    n=normalize(transpose(inverse(mat3(model)))*normal);
+    surfaceNormal=normalize(transpose(inverse(mat3(model)))*normal);
     gl_Position=vp*vec4(world,1);
 })"));
     glAttachShader(program,compile(GL_FRAGMENT_SHADER,R"(#version 330 core
-in vec3 world,n,localPos;
+in vec3 world,localPos;
+in vec3 surfaceNormal;
+in vec3 importedColour;
+in vec2 importedUV;
+uniform sampler2D petAlbedo;
+uniform int asset;
 uniform int fabric;
 uniform mat4 lightVP;
 uniform sampler2DShadow depthTex;
@@ -257,6 +280,7 @@ float noise(vec2 p){
                mix(hash(i+vec2(0,1)),hash(i+1.),f.x),f.y);
 }
 void main(){
+    vec3 n=normalize(surfaceNormal);
     vec3 p=world;
     vec2 uv=abs(n.y)>.5?p.xz:vec2(abs(n.x)>.5?p.z:p.x,p.y);
     if(depthPass){pixel=vec4(1);return;}
@@ -286,14 +310,21 @@ void main(){
         pixel=vec4(ceilingOn?vec3(1.,.91,.64):vec3(.136,.149,.166),1.);
         return;
     }
-    if(fabric==5){
+    if(asset==2){
+        albedo=texture(petAlbedo,importedUV).rgb;
+    } else if(asset==1){
+        albedo=importedColour;
+        if(albedo.r<.9 && albedo.r>albedo.g){
+            vec2 grain=uv.yx;
+            if(p.y>2.72 || p.y<.75) grain=uv;
+            albedo*=.81+.35*noise(grain*vec2(2.,83.)+noise(grain*5.)*1.5);
+        }
+    } else if(fabric==5){
         albedo*=.82+.18*cos(localPos.x*9.425)+.04*noise(p.xy*135.);
     } else if(fabric==-1){
         vec2 grainUV=abs(n.x)>.5?p.yz:p.yx;
         if(p.y>2.8) grainUV=p.zy;
         albedo*=.74+.52*noise(grainUV*vec2(2.,87.)+noise(grainUV*4.)*1.6);
-    } else if(fabric==4 || fabric==6){
-        albedo*=.98+.05*noise(p.xy*110.);
     } else if(fabric>0){
         vec2 cloth=abs(n.y)>.55?p.xz:vec2(abs(n.x)>.55?p.z:p.x,p.y);
         vec2 thread=cloth*560.;
@@ -367,6 +398,10 @@ void main(){
         }
     }
     vec3 lit=albedo*illumination;
+    if(asset==1 && albedo.r>.9){
+        vec3 h=normalize(normalize(eyePos-p)+normalize(vec3(0,3.84,0)-p));
+        lit+=lampPower*vec3(1,.84,.48)*pow(max(dot(normalize(n),h),0.),32.);
+    }
     if(fabric==5){
         vec3 viewDir=normalize(eyePos-p);
         vec3 halfDir=normalize(viewDir+normalize(vec3(.65,.8,1.)));
@@ -377,6 +412,13 @@ void main(){
 }
 )"));
     glLinkProgram(program);
+    GLint ok=0;
+    glGetProgramiv(program,GL_LINK_STATUS,&ok);
+    if(!ok){
+        char log[2048]={};
+        glGetProgramInfoLog(program,sizeof(log),nullptr,log);
+        throw std::runtime_error(std::string("Cabin shader link failed: ")+log);
+    }
     return program;
 }
 
@@ -427,10 +469,13 @@ void main(){
     return fire;
 }
 
+// Build the room, read both models and prepare the directional depth map.
 void init(){
     glGenVertexArrays(1,&vao);
     program=makeProgram();
     fire=makeFire();
+    wardrobe.load("models/alpine_wardrobe.glb","Alpine wardrobe",false);
+    pet.load("models/animal_cat.glb","cat_LOD0",true);
     buildRoom();
     glGenTextures(1,&shadowMap);
     glBindTexture(GL_TEXTURE_2D,shadowMap);
@@ -449,6 +494,7 @@ void init(){
     glBindFramebuffer(GL_FRAMEBUFFER,0);
 }
 
+// Animate the window and prevent the closing door from passing through the player.
 void updateDoor(vec3 eye,float dt){
     float target=windowOpen?1.38f:0.f;
     sashAngle+=glm::clamp(target-sashAngle,-1.7f*dt,1.7f*dt);
@@ -468,17 +514,25 @@ struct CatMotion {
     enum Activity { Watch, Sit, Walk, JumpUp, Sleep, JumpDown };
     Activity activity=Watch;
     int index=0, target=0;
-    float start=0, duration=2, yaw=0, previousYaw=0;
+    float start=0, duration=5, yaw=-.22f, previousYaw=-.22f;
     std::mt19937 rng{std::random_device{}()};
     const vec3 stops[7]={{.6,0,-2.67},{3.2,0,-1.95},{3.29,0,.66},
         {1.48,0,1.94},{-1.6,0,1.3},{-1.8,0,-2.4},{3.3,1.16,2.72}};
 
-    void advance(){
+    // Change activity when the current timed stop or path segment ends.
+    void advance(vec3 eye){
         start+=duration;
         index=target;
         previousYaw=yaw;
         if(activity==JumpUp){
             activity=Sleep;
+            // Face the player at landing. Keep this heading while asleep so
+            // moving around the bed does not spin the sleeping cat.
+            vec3 toPlayer=eye-stops[index];
+            if(toPlayer.x*toPlayer.x+toPlayer.z*toPlayer.z<.001f)
+                toPlayer=stops[3]-stops[index];
+            // The curled sleep clip turns the face 0.967 radians towards +X.
+            yaw=std::atan2(toPlayer.x,toPlayer.z)-.967f;
             duration=9.f+rng()%7;
         } else if(activity==Walk || activity==JumpDown){
             activity=rng()%2?Watch:Sit;
@@ -501,83 +555,37 @@ struct CatMotion {
     }
 };
 
-template<class Draw>
-void drawCat(float now, Draw& draw){
+// Move the imported rig along the cabin's waypoints, including the bed detour.
+glm::mat4 catPose(float now,vec3 eye){
     using glm::mat4;
     static CatMotion cat;
-    while(now>=cat.start+cat.duration) cat.advance();
+    while(now>=cat.start+cat.duration) cat.advance(eye);
     float t=now-cat.start;
-    float u=t/cat.duration;
-    float rest=glm::smoothstep(0.f,.52f,std::min(t,cat.duration-t));
-    float sit=cat.activity==CatMotion::Sit?rest:0.f;
-    float sleep=cat.activity==CatMotion::Sleep?rest:0.f;
     bool jump=cat.activity==CatMotion::JumpUp || cat.activity==CatMotion::JumpDown;
     float walk=glm::clamp((t-.55f)/(cat.duration-.55f),0.f,1.f);
-    float moving=cat.activity==CatMotion::Walk?glm::smoothstep(0.f,.1f,std::min(walk,1-walk)):0.f;
-    float turn=glm::smoothstep(0.f,.55f,t);
+    const bool asleep=cat.activity==CatMotion::Sleep;
+    float turn=glm::smoothstep(0.f,asleep?.85f:.55f,t);
     float diff=cat.yaw-cat.previousYaw;
     float yaw=cat.previousYaw+std::atan2(std::sin(diff),std::cos(diff))*turn;
     vec3 position=glm::mix(cat.stops[cat.index],cat.stops[cat.target],walk);
     if(jump) position.y+=1.12f*std::sin(walk*3.14159265f);
     if(std::abs(position.x)<2.5f && std::abs(position.z)<1.8f) position.y+=.035f;
-    mat4 base=glm::rotate(glm::translate(mat4(1),position),yaw,vec3(0,1,0));
-    const vec3 ivory(.96,.82,.63), seal(.146,.083,.067), ink(.027,.017,.014);
-    float phase=walk*glm::length(cat.stops[cat.target]-cat.stops[cat.index])*12.f;
-    float bob=.015f*moving*std::abs(std::sin(phase))+.007f*sleep*std::sin(now*3.f);
-    mat4 body=glm::translate(base,vec3(0,bob,0));
-    auto torso=glm::rotate(glm::translate(body,vec3(0,.31f-.055f*sit-.169f*sleep,0)),-.56f*sit,vec3(1,0,0));
-    draw({{0,0,0},{.365,.331,.612},ivory,false,4},torso);
-    for(float side:{-1.f,1.f}){
-        for(float end:{-1.f,1.f}){
-            float fold=end<0?sit:0.f;
-            auto leg=glm::translate(body,vec3(side*.104f,.24f-.18f*fold-.18f*sleep,end*.18f));
-            leg=glm::rotate(leg,side*end*.47f*moving*std::sin(phase),vec3(1,0,0));
-            float length=.20f*(1-fold)*(1-sleep);
-            if(length>.002f) draw({{0,-length/2,0},{.095,length,.1},ivory,false,4},leg);
-            draw({{0,-length-.007f,.02},{.124,.087,.143},seal,false,4},leg);
-        }
+    // Settle after turning, then uncurl before turning towards the jump down.
+    if(asleep){
+        float settle=glm::smoothstep(.46f,1.12f,t)*glm::smoothstep(0.f,.48f,cat.duration-t);
+        pet.animate("sleep",t,false,settle);
+    } else {
+        const char* clip=jump?"jump":
+            cat.activity==CatMotion::Sit?"sit":cat.activity==CatMotion::Walk && t>.55f?"walk":"idle";
+        pet.animate(clip,jump?walk:t,jump);
     }
-    // Round cheeks, a short muzzle and a dark seal-point mask.
-    auto head=glm::translate(body,vec3(0,.49f+.035f*sit-.298f*sleep,.258f-.05f*sit));
-    head=glm::rotate(head,.4f*(1-moving)*(1-sleep)*std::sin(now*2.f),vec3(0,1,0));
-    head=glm::rotate(head,-.21f*(1-sleep),vec3(1,0,0));
-    draw({{0,0,0},{.438,.378,.37},ivory,false,4},head);
-    draw({{0,-.016,.067},{.409,.332,.277},{.225,.133,.101},false,4},head);
-    draw({{0,-.123,.158},{.16,.082,.082},ivory,false,4},head);
-    for(float side:{-1.f,1.f}){
-        auto ear=glm::translate(head,vec3(side*.139f,.188,0));
-        ear=glm::scale(ear,vec3(side,1,1));
-        draw({{0,0,0},{.167,.205,.103},seal,false,6},ear);
-        draw({{0,-.016,.035},{.095,.122,.055},{.71,.391,.332},false,6},ear);
-        auto eye=glm::translate(head,vec3(side*.088f,.012,.19));
-        eye=glm::rotate(eye,side*.28f,vec3(0,1,0));
-        if(sleep>.75f){
-            draw({{0,0,0},{.087,.011,.009},ink,false,4},eye);
-        } else {
-            draw({{0,0,0},{.099,.106,.043},ink,false,4},eye);
-            draw({{0,0,.008},{.085,.092,.041},{.18,.67,.94},false,4},eye);
-            draw({{0,.001,.021},{.049,.079,.024},ink,false,4},eye);
-            draw({{-.014,.022,.034},{.019,.021,.008},{1.6,1.6,1.6},false,4},eye);
-        }
-        draw({{side*.044f,-.076,.188},{.114,.085,.066},{.54,.375,.285},false,4},head);
-        for(float slope:{-.16f,.11f}){
-            auto whisker=glm::rotate(glm::translate(head,vec3(side*.088f,-.074,.214)),side*slope,vec3(0,0,1));
-            draw({{side*.079f,0,0},{.16,.004,.004},ivory},whisker);
-        }
-    }
-    draw({{0,-.047,.222},{.048,.031,.023},ink,false,4},head);
-    auto tail=glm::translate(body,vec3(0,.33f-.22f*sit-.23f*sleep,-.258));
-    tail=glm::rotate(tail,-.71f*(sit+sleep),vec3(1,0,0));
-
-    for(int i=0;i<8;i++){
-        tail=glm::rotate(tail,.13f*std::sin(now*3.f+i*.32f),vec3(0,0,1));
-        tail=glm::rotate(tail,i==0?-.86f:.195f*(1-sit-sleep),vec3(1,0,0));
-        draw({{0,.036,0},{.081,.102,.081},seal,false,4},tail);
-        tail=glm::translate(tail,vec3(0,.072,0));
-    }
+    position.y+=.006f;
+    auto base=glm::rotate(glm::translate(mat4(1),position),yaw,vec3(0,1,0));
+    return glm::scale(base,vec3(1.45f));
 }
 
-void drawFurniture(const glm::mat4& vp,float now,bool depth){
+// Draw at the same animation time for light-space and camera-space passes.
+void drawFurniture(const glm::mat4& vp,float now,bool depth,const glm::mat4& petTransform){
     glBindVertexArray(vao);
         glUseProgram(program);
         glUniformMatrix4fv(glGetUniformLocation(program,"vp"),1,GL_FALSE,&vp[0][0]);
@@ -625,7 +633,10 @@ void drawFurniture(const glm::mat4& vp,float now,bool depth){
             }
             draw({{0,7.29,0},{13.65,.21,.35},dark},glm::mat4(1));
         }
-        drawCat(now,draw);
+        glUniform1i(glGetUniformLocation(program,"fabric"),0);
+        wardrobe.draw(program,glm::translate(glm::mat4(1),wardrobeBase));
+        pet.draw(program,petTransform);
+        glBindVertexArray(vao);
         auto hinge=glm::rotate(glm::translate(glm::mat4(1),vec3(-5.9,0,-1)),angle,vec3(0,1,0));
         draw({{0,1.4,1},{.14,2.8,2},dark},hinge);
         for(float z:{.2f,1.8f}) draw({{0,1.4,z},{.23,2.72,.16},wood},hinge);
@@ -651,18 +662,20 @@ void drawRoom(const glm::mat4& vp,float now,vec3 eyePos=vec3(0,1.65,0),unsigned 
         glUniform3fv(glGetUniformLocation(program,"eyePos"),1,&eyePos[0]);
         glUniformMatrix4fv(glGetUniformLocation(program,"lightVP"),1,GL_FALSE,&lightVP[0][0]);
         glUniform1i(glGetUniformLocation(program,"depthTex"),3);
+        glUniform1i(glGetUniformLocation(program,"petAlbedo"),2);
         glActiveTexture(GL_TEXTURE3);
         glBindTexture(GL_TEXTURE_2D,0);
         glBindFramebuffer(GL_FRAMEBUFFER,shadowBuffer);
         glViewport(0,0,1536,1536);
         glClear(GL_DEPTH_BUFFER_BIT);
         glUniform1i(glGetUniformLocation(program,"depthPass"),1);
-        drawFurniture(lightVP,now,true);
+        const auto petTransform=catPose(now,eyePos);
+        drawFurniture(lightVP,now,true,petTransform);
         glBindFramebuffer(GL_FRAMEBUFFER,0);
         glViewport(viewport[0],viewport[1],viewport[2],viewport[3]);
         glBindTexture(GL_TEXTURE_2D,shadowMap);
         glUniform1i(glGetUniformLocation(program,"depthPass"),0);
-        drawFurniture(vp,now,false);
+        drawFurniture(vp,now,false,petTransform);
         glBindTexture(GL_TEXTURE_2D,0);
         glActiveTexture(GL_TEXTURE0);
         glUseProgram(fire);

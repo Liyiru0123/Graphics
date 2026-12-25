@@ -24,6 +24,7 @@ if you prefer */
 #include <algorithm>
 #include <cmath>
 #include <iostream>
+#include <fstream>
 #include <stack>
 
 /* Include GLM core and matrix extensions*/
@@ -347,6 +348,8 @@ void display()
 			aVegetation.drawPlant(plant, outdoorView, modelID, normalmatrixID, tintID);
 
         cabin::drawRoom(outdoorProjection * outdoorView, float(glfwGetTime()),outdoorCameraPosition,unsigned(weather));
+        // drawRoom binds the indoor program. Restore the outdoor uniform owner.
+        glUseProgram(program);
 
 		glUniform1ui(colourmodeID, colourmode);
 		glUniform1ui(attenuationmodeID, attenuationmode);
@@ -618,6 +621,44 @@ static void keyCallback(GLFWwindow* window, int key, int s, int action, int mods
 
 
 /* Entry point of program */
+// OpenAI Codex assisted, 25 Dec 2026. Compare fixed poses at identical times.
+// This optional check writes only the application's own OpenGL framebuffer.
+static bool checkModels(){
+    glEnable(GL_DEPTH_TEST);
+    glViewport(0,0,1024,768);
+    const auto proj=glm::perspective(glm::radians(46.f),4.f/3.f,.05f,40.f);
+    std::vector<unsigned char> pixels(1024*768*3);
+    for(int shot=0;shot<2;++shot){
+        vec3 eye=shot?vec3(-.55,1.56,-.62):vec3(-.28,.86,-1.25);
+        vec3 target=shot?vec3(-2,1.48,4.15):vec3(.6,.41,-2.67);
+        auto vp=proj*glm::lookAt(eye,target,vec3(0,1,0));
+        for(bool on:{true,false}){
+            cabin::ceilingOn=on;
+            glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
+            cabin::drawRoom(vp,.45f,eye,0);
+            glReadPixels(0,0,1024,768,GL_RGB,GL_UNSIGNED_BYTE,pixels.data());
+            std::string filename=std::string(shot?"wardrobe":"cat")+(on?"-on.ppm":"-off.ppm");
+            std::ofstream out(filename,std::ios::binary);
+            out<<"P6\n1024 768\n255\n";
+            for(int y=767;y>=0;--y)
+                out.write(reinterpret_cast<const char*>(&pixels[y*3072]),3072);
+            if(!out || glGetError()!=GL_NO_ERROR) return false;
+        }
+    }
+    // Exercise the complete renderer and verify movement through the opening.
+    cabin::ceilingOn=true;
+    display();
+    if(glGetError()!=GL_NO_ERROR || !cabin::blocked(vec3(-2,1.65,4.15),0) ||
+       !cabin::blocked(vec3(-5.9,1.65,0),0)) return false;
+    for(int step=0;step<=250;++step)
+        if(cabin::blocked(vec3(-.1f*step,1.65,0),1.57f)) return false;
+    for(const char* name:{"walk","sit","sleep","jump"})
+        cabin::pet.animate(name,.45f,!std::strcmp(name,"jump"));
+    cout << "Model views, full scene and door clearance checks passed." << endl;
+    return true;
+}
+
+// Resolve resources from the executable location, including in a clean ZIP extract.
 int main(int argc, char* argv[])
 {
 	// Resolve shader files relative to the executable, even when launched from another folder.
@@ -636,7 +677,9 @@ int main(int argc, char* argv[])
 		return 1;
 	}
 
-	GLWrapper *glw = new GLWrapper(1024, 768, "Assignment 2 - Mountain Cabin");
+	const bool checking=argc==2 && std::strcmp(argv[1],"--check-models")==0;
+    if(checking && glfwInit()) glfwWindowHint(GLFW_VISIBLE,GLFW_FALSE);
+    GLWrapper *glw = new GLWrapper(1024, 768, "Assignment 2 - Mountain Cabin");
 
 	// glad: load all OpenGL function pointers
 	// ---------------------------------------
@@ -653,9 +696,21 @@ int main(int argc, char* argv[])
 	/* Output the OpenGL vendor and version */
 	glw->DisplayVersion();
 
-	init(glw);
+    try {
+        init(glw);
+    } catch(const std::exception& error) {
+        cerr << error.what() << endl;
+        if(argc==1) MessageBoxA(nullptr,error.what(),"Mountain Cabin - loading failed",MB_ICONERROR);
+        delete glw;
+        return 1;
+    }
 
-	cout << "Assignment 2 - Mountain Cabin\n"
+    if(checking){
+        bool ok=checkModels();
+        delete glw;
+        return ok?0:2;
+    }
+    cout << "Assignment 2 - Mountain Cabin\n"
 	     << "Light: A/D left/right, W/S up/down, Q/E depth\n"
 	     << "Camera: arrows orbit, Page Up/Down zoom, Home reset camera and light\n"
 	     << "Animation: =/+ faster, - slower, F reverse, Space pause/resume\n"

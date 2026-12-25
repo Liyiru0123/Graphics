@@ -2,7 +2,7 @@
 
 ## Project highlights
 
-- **A Siamese cat with its own routine.** The cat chooses where to walk and when to sit and look around. Near the bed, it may jump onto the quilt, lie down for a nap and jump back down. Watch its paws and tail as it moves.
+- **An orange cat with its own routine.** The cat chooses where to walk and when to sit and look around. Near the bed, it may jump onto the quilt, turn towards the player, settle down for a nap and jump back down. Watch its paws and tail as it moves.
 - **A different view from the same window.** Each launch generates a new mountain skyline, river bends and plant distribution. Open the window with **G**, then press **R** without moving the camera to compare landscapes. The cabin foundation and entrance path stay level.
 - **Light from the window, ceiling and hearth.** Press **Y** twice from clear weather to see the moon and stars. Switch off the lamps with **L** and watch the firelight flicker across the floor as sparks rise from the logs.
 - **A walk from the cabin to the river.** Press **E** near the door to see the handle turn before the door swings open. Follow the path outside, then turn back to see the torchlit entrance, exposed rafters and chimney. Along the river, reeds and wildflowers frame shallow water with moving ripples and sky reflections.
@@ -15,7 +15,13 @@ To build the named executable from a Visual Studio Developer PowerShell at the r
 
     msbuild first_programs/graphics_examples/postlight/postlight.vcxproj /p:Configuration=Release /p:Platform=x64 /p:TargetName=MountainCabin
 
-Run MountainCabin.exe from first_programs/graphics_examples/postlight/x64/Release. Keep poslight.vert and poslight.frag beside the executable.
+Run MountainCabin.exe from first_programs/graphics_examples/postlight/x64/Release. Keep the models folder, poslight.vert and poslight.frag beside the executable.
+
+## Imported objects
+
+Look down near the window seat to see the cat. When it jumps onto the quilt, it faces the player as it settles and holds that direction while asleep. Turn around from the starting view to see the green-panelled wardrobe. Press **L** to compare both models under different lighting.
+
+The project loads two GLB files at startup. See the [model credits](models/SOURCES.txt), [lighting comparison](docs/model-lighting.png) and [sleep pose](docs/sleeping-cat.png). Run `MountainCabin.exe --check-models` in a writable build folder to save four PPM images and check door clearance.
 
 ## Controls
 

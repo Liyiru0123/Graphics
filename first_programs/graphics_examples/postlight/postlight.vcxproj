@@ -119,7 +119,7 @@
     </ClCompile>
     <Link>
       <SubSystem>Console</SubSystem>
-      <GenerateDebugInformation>true</GenerateDebugInformation>
+      <GenerateDebugInformation>false</GenerateDebugInformation>
     </Link>
   </ItemDefinitionGroup>
   <ItemGroup>
@@ -147,6 +147,8 @@
     <ClInclude Include="..\..\..\example_objects\example_objects\tetrahedron.h" />
     <ClInclude Include="..\..\common\wrapper_glfw.h" />
     <ClInclude Include="..\..\..\poslight\poslight\cabin.h" />
+    <ClInclude Include="..\..\..\poslight\poslight\cabin_models.h" />
+    <ClInclude Include="..\..\..\poslight\poslight\cgltf.h" />
     <ClInclude Include="..\..\..\poslight\poslight\outdoor_terrain.h" />
     <ClInclude Include="..\..\..\poslight\poslight\outdoor_vegetation.h" />
     <ClInclude Include="..\..\..\poslight\poslight\outdoor_water.h" />
@@ -160,9 +162,11 @@
   <ImportGroup Label="ExtensionTargets">
   </ImportGroup>
   <ItemGroup>
+    <RuntimeModel Include="$(ProjectDir)..\..\..\models\*.glb;$(ProjectDir)..\..\..\models\*.txt" />
     <RuntimeShader Include="$(ProjectDir)..\..\shaders\poslight.vert;$(ProjectDir)..\..\shaders\poslight.frag" />
   </ItemGroup>
   <Target Name="CopyRuntimeShaders" AfterTargets="Build">
+    <Copy SourceFiles="@(RuntimeModel)" DestinationFolder="$(OutDir)models" SkipUnchangedFiles="true" />
     <Copy SourceFiles="@(RuntimeShader)" DestinationFolder="$(OutDir)" SkipUnchangedFiles="true" />
   </Target>
 </Project>

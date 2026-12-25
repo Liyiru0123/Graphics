@@ -1,0 +1,33 @@
+Mountain Cabin | Imported model register | 25 December 2026
+
+1. animal_cat.glb
+   Vuena, Cute Pets & Wildlife, free cat. CC0 1.0 Universal.
+   https://vuena.itch.io/blocky-pets-free
+   https://github.com/Vuena/free-game-assets-mega-starter-cc0/tree/main/Animals/GLB
+   https://creativecommons.org/publicdomain/zero/1.0/
+   See CC0-1.0.txt. The licence applies to this free asset.
+   Included unchanged. Git blob 7efe8ed72a191985c577edd21ed9686d7782274a.
+   The program selects cat_LOD0 and its embedded colour texture, applies
+   uniform scale 1.45 and starts at (0.60, 0.006, -2.67) facing the room.
+   It samples idle, walk, sit, jump and sleep and moves the rig between
+   waypoints. On landing it faces the player and lifts its head slightly
+   during the sleep clip. The GLB is unchanged. Lighting uses the cabin
+   shader without the ORM texture.
+
+2. alpine_wardrobe.glb
+   Project-specific design generated with OpenAI Codex assistance, 2026-12-25.
+   Local source: tools/make_wardrobe.py (Python 3, standard library).
+   No third-party wardrobe model, URL or external licence. No CC0 claim.
+   Metres, Y up, facing -Z. Scale 1.0, no rotation, translate (-2,0.006,4.15).
+   Vertex colours are embedded. The shader adds wood grain and brass highlights.
+   The player collides with a separate invisible footprint.
+   Run the script offline only to rebuild models/alpine_wardrobe.glb.
+
+The build copies models/ beside the executable. Both meshes use normals in
+the shadow and colour passes. See docs/model-lighting.png for paired views.
+
+Parser: Johannes Kuhlmann, cgltf v1.15, MIT, licence in cgltf.h.
+https://github.com/jkuhlmann/cgltf/tree/v1.15
+PNG decoder: Sean Barrett and contributors, stb_image v2.14, bundled header.
+https://github.com/nothings/stb
+Full library notices are retained in the source headers.

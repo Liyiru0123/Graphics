@@ -21,9 +21,9 @@
 | Arrow keys | Look around in fixed increments |
 | `E` | Open or close the cabin door when nearby |
 | `Home` | Reset the first-person camera |
-| `R` | Regenerate terrain, vegetation, stream and weather |
+| `R` | Regenerate terrain, vegetation and stream in the current weather |
 | `T` | Toggle grass texture |
-| `Y` | Toggle clear weather and mist |
+| `Y` | Cycle through clear weather, mist and night |
 | `O` | Toggle the Assignment 1 workcell preview |
 | `Esc` | Exit |
 
@@ -39,8 +39,8 @@
 
 ## Submission checks
 
-- Confirm the final cabin build contains the team's intended two external object assets.
-- Build `Release | x64` and copy the executable together with `poslight.vert` and `poslight.frag`.
+- Check that the cat and wardrobe load from their GLB files, then press `L` to compare the lighting.
+- Build `Release | x64` and copy the executable together with the `models` folder, `poslight.vert` and `poslight.frag`.
 - Test the Release folder on a second computer before producing the ZIP.
 - Capture screenshots or a short video covering the demonstration order above.
 - Complete the report's implementation, testing, contribution, citations and AI disclosure sections.
