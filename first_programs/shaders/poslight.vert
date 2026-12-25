@@ -12,6 +12,7 @@ layout(location = 2) in vec3 normal;
 
 // This is the output vertex colour sent to the rasterizer
 out vec4 fcolour;
+out float fogfactor;
 
 // These are the uniforms that are defined in the application
 uniform mat4 model, view, projection;
@@ -20,6 +21,8 @@ uniform uint colourmode, emitmode;
 uniform vec4 lightpos;
 
 uniform uint attenuationmode;
+uniform uint fogmode;
+uniform float fogdensity;
 
 // Global constants (for this vertex shader)
 vec3 specular_albedo = vec3(1.0, 0.8, 0.6);
@@ -80,6 +83,10 @@ void main()
 	// Note that you may want to exclude the ambient form the attenuation factor so objects
 	// are always visible, or include a global ambient
 	fcolour = vec4(attenuation*(ambient + diffuse + specular) + emissive + global_ambient, 1.0);
+	if (fogmode == 1)
+		fogfactor = exp(-pow(length(P.xyz) * fogdensity, 2.0));
+	else
+		fogfactor = 1.0;
 
 	gl_Position = (projection * view * model) * position_h;
 }

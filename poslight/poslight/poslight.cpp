@@ -70,6 +70,7 @@ static float cameraDistance = 4.0f;
 /* Uniforms*/
 GLuint modelID, viewID, projectionID, lightposID, normalmatrixID;
 GLuint colourmodeID, emitmodeID, attenuationmodeID;
+GLuint fogmodeID, fogdensityID, fogcolorID;
 
 GLfloat aspect_ratio;		/* Aspect ratio of the window defined in the reshape callback*/
 bool framebufferDrawable = true;
@@ -82,6 +83,33 @@ Wedge aWedge;
 OutdoorTerrain aTerrain;
 OutdoorVegetation aVegetation;
 bool outdoorPreview = true;
+glm::vec3 outdoorCameraPosition(0.0f, 1.7f, -18.0f);
+float outdoorYaw = 0.0f;
+float outdoorPitch = -0.08f;
+
+static glm::vec3 outdoorForward()
+{
+	return glm::normalize(glm::vec3(
+		std::sin(outdoorYaw) * std::cos(outdoorPitch),
+		std::sin(outdoorPitch),
+		std::cos(outdoorYaw) * std::cos(outdoorPitch)));
+}
+
+static void keepOutdoorCameraOnGround()
+{
+	outdoorCameraPosition.x = std::max(-94.0f, std::min(94.0f, outdoorCameraPosition.x));
+	outdoorCameraPosition.z = std::max(-94.0f, std::min(94.0f, outdoorCameraPosition.z));
+	outdoorCameraPosition.y = aTerrain.getGroundHeight(
+		outdoorCameraPosition.x, outdoorCameraPosition.z) + 1.7f;
+}
+
+static void resetOutdoorCamera()
+{
+	outdoorCameraPosition = glm::vec3(0.0f, 0.0f, -18.0f);
+	outdoorYaw = 0.0f;
+	outdoorPitch = -0.08f;
+	keepOutdoorCameraOnGround();
+}
 
 using namespace std;
 using namespace glm;
@@ -131,6 +159,9 @@ void init(GLWrapper *glw)
 	colourmodeID = glGetUniformLocation(program, "colourmode");
 	emitmodeID = glGetUniformLocation(program, "emitmode");
 	attenuationmodeID = glGetUniformLocation(program, "attenuationmode");
+	fogmodeID = glGetUniformLocation(program, "fogmode");
+	fogdensityID = glGetUniformLocation(program, "fogdensity");
+	fogcolorID = glGetUniformLocation(program, "fogcolor");
 	viewID = glGetUniformLocation(program, "view");
 	projectionID = glGetUniformLocation(program, "projection");
 	lightposID = glGetUniformLocation(program, "lightpos");
@@ -142,6 +173,7 @@ void init(GLWrapper *glw)
 	aWedge.makeWedge();
 	aTerrain.initialiseGL();
 	aVegetation.generate(aTerrain, aTerrain.seed());
+	resetOutdoorCamera();
 	cout << "Outdoor terrain seed: " << aTerrain.seed() << endl;
 }
 
@@ -197,6 +229,9 @@ void display()
 	// I do that here because they are the same for all objects
 	glUniform1ui(colourmodeID, colourmode);
 	glUniform1ui(attenuationmodeID, attenuationmode);
+	glUniform1ui(fogmodeID, 0);
+	glUniform1f(fogdensityID, 0.015f);
+	glUniform3f(fogcolorID, 0.42f, 0.55f, 0.65f);
 	glUniformMatrix4fv(viewID, 1, GL_FALSE, &view[0][0]);
 	glUniformMatrix4fv(projectionID, 1, GL_FALSE, &projection[0][0]);
 	glUniform4fv(lightposID, 1, value_ptr(lightpos));
@@ -206,9 +241,10 @@ void display()
 	if (outdoorPreview)
 	{
 		glDisable(GL_CULL_FACE);
+		const vec3 cameraForward = outdoorForward();
 		const mat4 outdoorView = lookAt(
-			vec3(24.0f, 18.0f, 24.0f),
-			vec3(0.0f, 0.0f, 0.0f),
+			outdoorCameraPosition,
+			outdoorCameraPosition + cameraForward,
 			vec3(0.0f, 1.0f, 0.0f));
 		const mat4 outdoorProjection = perspective(
 			radians(42.0f), aspect_ratio, 0.1f, 300.0f);
@@ -223,6 +259,9 @@ void display()
 		glUniformMatrix3fv(normalmatrixID, 1, GL_FALSE, value_ptr(outdoorNormals));
 		glUniform1ui(colourmodeID, 1);
 		glUniform1ui(attenuationmodeID, 0);
+		glUniform1ui(fogmodeID, 1);
+		glUniform1f(fogdensityID, 0.012f);
+		glUniform3f(fogcolorID, 0.42f, 0.55f, 0.65f);
 		aTerrain.draw();
 
 		const auto drawOutdoorCube = [&](const mat4& transform)
@@ -261,6 +300,7 @@ void display()
 
 		glUniform1ui(colourmodeID, colourmode);
 		glUniform1ui(attenuationmodeID, attenuationmode);
+		glUniform1ui(fogmodeID, 0);
 		glUseProgram(0);
 		return;
 	}
@@ -393,6 +433,7 @@ static void keyCallback(GLFWwindow* window, int key, int s, int action, int mods
 			vx = vy = vz = 0.0f;
 			cameraDistance = 4.0f;
 			light_x = light_y = light_z = 0.0f;
+			if (outdoorPreview) resetOutdoorCamera();
 			break;
 		case GLFW_KEY_SPACE:
 			animationPaused = !animationPaused;
@@ -411,6 +452,7 @@ static void keyCallback(GLFWwindow* window, int key, int s, int action, int mods
 			{
 				const std::uint32_t newSeed = aTerrain.regenerate();
 				aVegetation.generate(aTerrain, newSeed);
+				keepOutdoorCameraOnGround();
 				cout << "Outdoor terrain seed: " << newSeed << endl;
 			}
 			break;
@@ -420,16 +462,58 @@ static void keyCallback(GLFWwindow* window, int key, int s, int action, int mods
 	// Held keys use GLFW repeat. Bound travel so the light and camera remain usable.
 	switch (key)
 	{
-	case GLFW_KEY_A: light_x = std::max(-3.0f, light_x - speed); break;
-	case GLFW_KEY_D: light_x = std::min(3.0f, light_x + speed); break;
-	case GLFW_KEY_S: light_y = std::max(-3.0f, light_y - speed); break;
-	case GLFW_KEY_W: light_y = std::min(3.0f, light_y + speed); break;
+	case GLFW_KEY_A:
+		if (outdoorPreview)
+		{
+			const vec3 right(std::cos(outdoorYaw), 0.0f, -std::sin(outdoorYaw));
+			outdoorCameraPosition -= right * 0.8f;
+			keepOutdoorCameraOnGround();
+		}
+		else light_x = std::max(-3.0f, light_x - speed);
+		break;
+	case GLFW_KEY_D:
+		if (outdoorPreview)
+		{
+			const vec3 right(std::cos(outdoorYaw), 0.0f, -std::sin(outdoorYaw));
+			outdoorCameraPosition += right * 0.8f;
+			keepOutdoorCameraOnGround();
+		}
+		else light_x = std::min(3.0f, light_x + speed);
+		break;
+	case GLFW_KEY_S:
+		if (outdoorPreview)
+		{
+			outdoorCameraPosition -= vec3(std::sin(outdoorYaw), 0.0f, std::cos(outdoorYaw)) * 0.8f;
+			keepOutdoorCameraOnGround();
+		}
+		else light_y = std::max(-3.0f, light_y - speed);
+		break;
+	case GLFW_KEY_W:
+		if (outdoorPreview)
+		{
+			outdoorCameraPosition += vec3(std::sin(outdoorYaw), 0.0f, std::cos(outdoorYaw)) * 0.8f;
+			keepOutdoorCameraOnGround();
+		}
+		else light_y = std::min(3.0f, light_y + speed);
+		break;
 	case GLFW_KEY_Q: light_z = std::max(-3.0f, light_z - speed); break;
 	case GLFW_KEY_E: light_z = std::min(3.0f, light_z + speed); break;
-	case GLFW_KEY_LEFT: vy -= 3.0f; break;
-	case GLFW_KEY_RIGHT: vy += 3.0f; break;
-	case GLFW_KEY_UP: vx = std::min(75.0f, vx + 3.0f); break;
-	case GLFW_KEY_DOWN: vx = std::max(-75.0f, vx - 3.0f); break;
+	case GLFW_KEY_LEFT:
+		if (outdoorPreview) outdoorYaw -= 0.08f;
+		else vy -= 3.0f;
+		break;
+	case GLFW_KEY_RIGHT:
+		if (outdoorPreview) outdoorYaw += 0.08f;
+		else vy += 3.0f;
+		break;
+	case GLFW_KEY_UP:
+		if (outdoorPreview) outdoorPitch = std::min(1.2f, outdoorPitch + 0.06f);
+		else vx = std::min(75.0f, vx + 3.0f);
+		break;
+	case GLFW_KEY_DOWN:
+		if (outdoorPreview) outdoorPitch = std::max(-1.2f, outdoorPitch - 0.06f);
+		else vx = std::max(-75.0f, vx - 3.0f);
+		break;
 	case GLFW_KEY_PAGE_UP: cameraDistance = std::max(2.2f, cameraDistance - 0.15f); break;
 	case GLFW_KEY_PAGE_DOWN: cameraDistance = std::min(9.0f, cameraDistance + 0.15f); break;
 	}
@@ -497,7 +581,8 @@ int main(int argc, char* argv[])
 	     << "Light: A/D left/right, W/S up/down, Q/E depth\n"
 	     << "Camera: arrows orbit, Page Up/Down zoom, Home reset camera and light\n"
 	     << "Animation: =/+ faster, - slower, F reverse, Space pause/resume\n"
-	     << "M colour mode, period light falloff, comma render mode, O outdoor preview, R new terrain, Esc exit" << endl;
+	     << "M colour mode, period light falloff, comma render mode, O outdoor preview, R new terrain, Esc exit\n"
+	     << "Outdoor preview: WASD move, arrow keys look, Home reset camera" << endl;
 	lastFrameTime = glfwGetTime();
 	glw->eventLoop();
 
