@@ -37,6 +37,7 @@ if you prefer */
 #include "wedge.h"
 #include "outdoor_terrain.h"
 #include "outdoor_vegetation.h"
+#include "outdoor_water.h"
 
 /* Define buffer object indices */
 GLuint elementbuffer;
@@ -71,6 +72,7 @@ static float cameraDistance = 4.0f;
 GLuint modelID, viewID, projectionID, lightposID, normalmatrixID;
 GLuint colourmodeID, emitmodeID, attenuationmodeID;
 GLuint fogmodeID, fogdensityID, fogcolorID, texturemodeID, terrainTextureID;
+GLuint textureOffsetID;
 
 GLfloat aspect_ratio;		/* Aspect ratio of the window defined in the reshape callback*/
 bool framebufferDrawable = true;
@@ -82,8 +84,10 @@ Cube aCube;
 Wedge aWedge;
 OutdoorTerrain aTerrain;
 OutdoorVegetation aVegetation;
+OutdoorWater aWater;
 bool outdoorPreview = true;
 bool outdoorTextureEnabled = true;
+bool outdoorFogEnabled = true;
 glm::vec3 outdoorCameraPosition(0.0f, 1.7f, -18.0f);
 float outdoorYaw = 0.0f;
 float outdoorPitch = -0.08f;
@@ -165,6 +169,7 @@ void init(GLWrapper *glw)
 	fogcolorID = glGetUniformLocation(program, "fogcolor");
 	texturemodeID = glGetUniformLocation(program, "texturemode");
 	terrainTextureID = glGetUniformLocation(program, "terrainTexture");
+	textureOffsetID = glGetUniformLocation(program, "textureOffset");
 	viewID = glGetUniformLocation(program, "view");
 	projectionID = glGetUniformLocation(program, "projection");
 	lightposID = glGetUniformLocation(program, "lightpos");
@@ -177,6 +182,9 @@ void init(GLWrapper *glw)
 	aTerrain.initialiseGL();
 	aVegetation.initialiseGL();
 	aVegetation.generate(aTerrain, aTerrain.seed());
+	aWater.regenerate(aTerrain);
+	aWater.initialiseGL();
+	outdoorFogEnabled = (aTerrain.seed() & 1u) != 0u;
 	resetOutdoorCamera();
 	cout << "Outdoor terrain seed: " << aTerrain.seed() << endl;
 }
@@ -189,8 +197,10 @@ void display()
 	// but do not construct a projection or draw until a valid size returns.
 	if (!framebufferDrawable) return;
 	/* Define the background colour */
-	if (outdoorPreview)
+	if (outdoorPreview && outdoorFogEnabled)
 		glClearColor(0.08f, 0.12f, 0.18f, 1.0f);
+	else if (outdoorPreview)
+		glClearColor(0.30f, 0.52f, 0.78f, 1.0f);
 	else
 		glClearColor(0.0f, 0.0f, 0.0f, 1.0f);
 
@@ -265,12 +275,21 @@ void display()
 		glUniformMatrix3fv(normalmatrixID, 1, GL_FALSE, value_ptr(outdoorNormals));
 		glUniform1ui(colourmodeID, 1);
 		glUniform1ui(attenuationmodeID, 0);
-		glUniform1ui(fogmodeID, 1);
-		glUniform1f(fogdensityID, 0.012f);
+		glUniform1ui(fogmodeID, outdoorFogEnabled ? 1u : 0u);
+		glUniform1f(fogdensityID, outdoorFogEnabled ? 0.012f : 0.0f);
 		glUniform3f(fogcolorID, 0.42f, 0.55f, 0.65f);
 		glUniform1ui(texturemodeID, outdoorTextureEnabled ? 1u : 0u);
 		glUniform1i(terrainTextureID, 0);
+		glUniform2f(textureOffsetID, 0.0f, 0.0f);
 		aTerrain.draw();
+
+		// The stream uses the same shader and a separate mipmapped texture. Its
+		// texture coordinates scroll slowly to suggest flowing water.
+		glUniform1ui(texturemodeID, 1u);
+		glUniform2f(textureOffsetID, 0.0f,
+			static_cast<float>(std::fmod(glfwGetTime() * 0.035, 1.0)));
+		aWater.draw();
+		glUniform2f(textureOffsetID, 0.0f, 0.0f);
 
 		glUniform1ui(texturemodeID, 0);
 		for (const PlantInstance& plant : aVegetation.instances())
@@ -431,6 +450,8 @@ static void keyCallback(GLFWwindow* window, int key, int s, int action, int mods
 			{
 				const std::uint32_t newSeed = aTerrain.regenerate();
 				aVegetation.generate(aTerrain, newSeed);
+				aWater.regenerate(aTerrain);
+				outdoorFogEnabled = (newSeed & 1u) != 0u;
 				keepOutdoorCameraOnGround();
 				cout << "Outdoor terrain seed: " << newSeed << endl;
 			}
@@ -441,6 +462,14 @@ static void keyCallback(GLFWwindow* window, int key, int s, int action, int mods
 				outdoorTextureEnabled = !outdoorTextureEnabled;
 				cout << "Outdoor grass texture: "
 					<< (outdoorTextureEnabled ? "on" : "off") << endl;
+			}
+			break;
+		case GLFW_KEY_Y:
+			if (outdoorPreview)
+			{
+				outdoorFogEnabled = !outdoorFogEnabled;
+				cout << "Outdoor weather: "
+					<< (outdoorFogEnabled ? "mist" : "clear") << endl;
 			}
 			break;
 		}
@@ -568,7 +597,7 @@ int main(int argc, char* argv[])
 	     << "Light: A/D left/right, W/S up/down, Q/E depth\n"
 	     << "Camera: arrows orbit, Page Up/Down zoom, Home reset camera and light\n"
 	     << "Animation: =/+ faster, - slower, F reverse, Space pause/resume\n"
-	     << "M colour mode, period light falloff, comma render mode, O outdoor preview, R new terrain, T texture, Esc exit\n"
+	     << "M colour mode, period light falloff, comma render mode, O outdoor preview, R new terrain, T texture, Y weather, Esc exit\n"
 	     << "Outdoor preview: WASD move, arrow keys look, Home reset camera" << endl;
 	lastFrameTime = glfwGetTime();
 	glw->eventLoop();

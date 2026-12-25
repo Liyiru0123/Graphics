@@ -47,6 +47,15 @@
     <ClCompile Include="..\..\common\wrapper_glfw.cpp">
       <Filter>资源文件</Filter>
     </ClCompile>
+    <ClCompile Include="..\..\..\poslight\poslight\outdoor_terrain.cpp">
+      <Filter>源文件</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\..\poslight\poslight\outdoor_vegetation.cpp">
+      <Filter>源文件</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\..\poslight\poslight\outdoor_water.cpp">
+      <Filter>源文件</Filter>
+    </ClCompile>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="..\..\..\example_objects\example_objects\cube.h">
@@ -65,6 +74,15 @@
       <Filter>头文件</Filter>
     </ClInclude>
     <ClInclude Include="..\..\common\wrapper_glfw.h">
+      <Filter>头文件</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\..\poslight\poslight\outdoor_terrain.h">
+      <Filter>头文件</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\..\poslight\poslight\outdoor_vegetation.h">
+      <Filter>头文件</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\..\poslight\poslight\outdoor_water.h">
       <Filter>头文件</Filter>
     </ClInclude>
   </ItemGroup>
