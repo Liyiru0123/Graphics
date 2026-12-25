@@ -60,8 +60,8 @@ GLWrapper::GLWrapper(int width, int height, const char *title) {
 		return;
 	}
 
-	/* Can set the Window title at a later time if you wish*/
-	glfwSetWindowTitle(window, "Hello Graphics (again)");
+	/* Keep the title supplied by the application so each assignment is clearly identified. */
+	glfwSetWindowTitle(window, title);
 
 	glfwSetInputMode(window, GLFW_STICKY_KEYS, true);
 
