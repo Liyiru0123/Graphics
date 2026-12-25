@@ -13,7 +13,8 @@ enum class PlantKind
 {
 	Tree,
 	Bush,
-	Flower
+	Flower,
+	Grass
 };
 
 struct PlantInstance
@@ -53,6 +54,7 @@ private:
 	Mesh bushMesh_;
 	Mesh stemMesh_;
 	Mesh flowerMesh_;
+	Mesh grassMesh_;
 
 	bool isReserved(float x, float z) const;
 	void addPlants(const OutdoorTerrain& terrain, std::mt19937& random,

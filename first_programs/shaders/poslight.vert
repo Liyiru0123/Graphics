@@ -32,7 +32,7 @@ uniform vec3 objectTint;
 
 // Global constants (for this vertex shader)
 vec3 specular_albedo = vec3(1.0, 0.8, 0.6);
-vec3 global_ambient = vec3(0.05, 0.05, 0.05);
+vec3 global_ambient = vec3(0.10, 0.11, 0.09);
 int  shininess = 8;
 
 void main()
@@ -58,7 +58,7 @@ void main()
 	}
 	diffuse_albedo.xyz *= objectTint;
 
-	vec3 ambient = diffuse_albedo.xyz *0.2;
+	vec3 ambient = diffuse_albedo.xyz *0.30;
 
 	// Define our vectors to calculate diffuse and specular lighting
 	mat4 mv_matrix = view * model;		// Calculate the model-view transformation
