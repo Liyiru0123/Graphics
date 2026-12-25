@@ -5,7 +5,7 @@
 1. Run the `postlight` project with `Release | x64`.
 2. Start inside the cabin and show the wooden walls, window seat, furniture, fireplace glow, flame and ember particles.
 3. Walk to the negative-X door and press `E`. Show the opening animation and walk through the doorway.
-4. Walk along the brown path and show the flat meadow around the cabin, the gradual terrain transition and the nearer mountain ridge.
+4. Walk through the flat grass corridor outside the cabin and show the gradual terrain transition and the nearer mountain ridge.
 5. Press `R` twice. Show that the procedural hills and vegetation change between seeds while the cabin platform and path remain level.
 6. Press `T` to compare textured and untextured grass.
 7. Press `Y` to compare clear weather and mist.

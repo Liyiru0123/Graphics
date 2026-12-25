@@ -49,10 +49,7 @@ void main()
 	ftexcoord = texcoord + textureOffset;
 	if (texturemode == 1)
 	{
-		vec3 grass_sample = texture(terrainTexture, texcoord + textureOffset).xyz;
-		float path_mask = smoothstep(0.05, 0.95, diffuse_albedo.w);
-		vec3 path_albedo = vec3(0.72, 0.42, 0.18);
-		diffuse_albedo.xyz *= mix(grass_sample, path_albedo, path_mask);
+		diffuse_albedo.xyz *= texture(terrainTexture, texcoord + textureOffset).xyz;
 	}
 	else if (texturemode == 2)
 	{
