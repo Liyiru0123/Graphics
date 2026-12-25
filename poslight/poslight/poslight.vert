@@ -15,6 +15,7 @@ layout(location = 3) in vec2 texcoord;
 out vec4 fcolour;
 out float fogfactor;
 out vec2 ftexcoord;
+out vec3 worldRay;
 
 // These are the uniforms that are defined in the application
 uniform mat4 model, view, projection;
@@ -37,7 +38,14 @@ int  shininess = 8;
 
 void main()
 {
-	vec3 emissive = vec3(0);				// Create a vec3(0, 0, 0) for our emmissive light
+	if(texturemode==3u){
+        vec2 screen=vec2(gl_VertexID==1?3.:-1.,gl_VertexID==2?3.:-1.);
+        worldRay=transpose(mat3(view))*(inverse(projection)*vec4(screen,1,1)).xyz;
+        gl_Position=vec4(screen,0,1);
+        return;
+    }
+    worldRay=(model*vec4(position,1.)).xyz-inverse(view)[3].xyz;
+    vec3 emissive = vec3(0);				// Create a vec3(0, 0, 0) for our emmissive light
 	vec4 position_h = vec4(position, 1.0);	// Convert the (x,y,z) position to homogeneous coords (x,y,z,w)
 	vec4 diffuse_albedo;					// This is the vertex colour, used to handle the colourmode change
 	vec3 light_pos3 = lightpos.xyz;			
@@ -50,7 +58,7 @@ void main()
 	ftexcoord = texcoord + textureOffset;
 	if (texturemode == 1)
 	{
-		diffuse_albedo.xyz *= texture(terrainTexture, texcoord + textureOffset).xyz;
+		diffuse_albedo.xyz *= .7+.65*texture(terrainTexture, texcoord + textureOffset).xyz;
 	}
 	else if (texturemode == 2)
 	{
@@ -58,13 +66,13 @@ void main()
 	}
 	diffuse_albedo.xyz *= objectTint;
 
-	vec3 ambient = diffuse_albedo.xyz *0.2;
+	vec3 ambient = diffuse_albedo.xyz *(lightpos.w==0.?.51:.2);
 
 	// Define our vectors to calculate diffuse and specular lighting
 	mat4 mv_matrix = view * model;		// Calculate the model-view transformation
 	vec4 P = mv_matrix * position_h;	// Modify the vertex position (x, y, z, w) by the model-view transformation
 	vec3 N = normalize(normalmatrix * normal);		// Modify the normals by the normal-matrix (i.e. to model-view (or eye) coordinates )
-	vec3 L = light_pos3 - P.xyz;		// Calculate the vector from the light position to the vertex in eye space
+	vec3 L = light_pos3 - lightpos.w*P.xyz;		// Calculate the vector from the light position to the vertex in eye space
 	float distanceToLight = length(L);	// For attenuation
 	L = normalize(L);					// Normalise our light vector
 	
@@ -74,7 +82,7 @@ void main()
 	// Calculate the specular component using Phong specular reflection
 	vec3 V = normalize(-P.xyz);	
 	vec3 R = reflect(-L, N);
-	vec3 specular = pow(max(dot(R, V), 0.0), shininess) * specular_albedo;
+	vec3 specular = (lightpos.w==0.?.055:1.) * pow(max(dot(R, V), 0.0), shininess) * specular_albedo;
 
 	// Calculate the attenuation factor;
 	float attenuation;
@@ -106,5 +114,3 @@ void main()
 
 	gl_Position = (projection * view * model) * position_h;
 }
-
-

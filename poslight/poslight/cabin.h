@@ -243,7 +243,9 @@ uniform mat4 lightVP;
 uniform sampler2DShadow depthTex;
 uniform bool depthPass;
 uniform vec3 color,eyePos;
-uniform bool ceilingOn;
+uniform float lampPower;
+#define ceilingOn (lampPower>0.5)
+uniform int weather;
 uniform float sashAngle;
 uniform float time;
 out vec4 pixel;
@@ -271,14 +273,19 @@ void main(){
         vec3 source=eyePos.z>p.z?vec3(0,3.84,0):vec3(4,7,-14);
         float spec=pow(max(dot(reflection,normalize(source-p)),0.),350.);
         if(eyePos.z>p.z && !ceilingOn) spec=0.;
-        if(eyePos.z>p.z)
+        if(eyePos.z>p.z && ceilingOn)
             spec+=.7*pow(max(dot(reflection,normalize(vec3(-3.96,1.32,-4)-p)),0.),90.);
         vec3 tint=mix(vec3(.52,.76,.84),vec3(1,.87,.61),spec);
+        if(weather==2) tint=mix(vec3(.12,.18,.31),vec3(1,.81,.53),spec);
         pixel=vec4(tint,.094+.38*fresnel+.18*rim+shine+.46*spec);
         return;
     }
     vec3 albedo=color;
-    if(fabric==-2) {pixel=vec4(ceilingOn?vec3(1,.91,.64):vec3(.39,.33,.26),1);return;}
+    if(fabric==-2){
+        // Unlit frosted glass has a cool, dim surface with no emission.
+        pixel=vec4(ceilingOn?vec3(1.,.91,.64):vec3(.136,.149,.166),1.);
+        return;
+    }
     if(fabric==5){
         albedo*=.82+.18*cos(localPos.x*9.425)+.04*noise(p.xy*135.);
     } else if(fabric==-1){
@@ -318,7 +325,7 @@ void main(){
     vec3 light=vec3(4,1.2,0)-p;
     float warmth=(2.4+.16*sin(time*9.))*max(dot(n,normalize(light)),0.)/(1.+.3*dot(light,light));
     vec3 lamp=vec3(-3.96,1.4,-3.55)-p;
-    float glow=1.5*max(dot(n,normalize(lamp)),0.)/(1.+dot(lamp,lamp));
+    float glow=(ceilingOn?1.5:0.)*max(dot(n,normalize(lamp)),0.)/(1.+dot(lamp,lamp));
     vec3 pane=p+vec3(.42,.68,-1.)*(p.z+4.85);
     float sun=(1.-smoothstep(2.85,3.,abs(pane.x)))*(1.-smoothstep(1.26,1.38,abs(pane.y-2.45)));
     float frame=abs(mod(pane.x+.75,1.5)-.75);
@@ -333,20 +340,38 @@ void main(){
         visibility+=texture(depthTex,coord+vec3(vec2(i,j)/1536.,-.0013))/9.;
     ao*=mix(.60,1.,visibility);
     sun*=visibility;
-    vec3 ambient=vec3(.76,.79,.85)*(.84+.18*n.y+.15*n.x)*ao;
-    vec3 overhead=vec3(0,3.53,0)-p;
-    if(ceilingOn && abs(p.x)<5.86 && abs(p.z)<4.86 && p.y<4.8)
-        glow+=3.8*max(dot(n,normalize(overhead)),0.)/(1.+.22*dot(overhead,overhead));
-    if(p.x< -5.98){
-        vec3 torch=vec3(-6.88,2.61,sign(p.z)*1.76)-p;
-        warmth+=(3.3+.16*sin(time*12.))*max(dot(n,normalize(torch)),0.)/(1.+2.*dot(torch,torch));
+    // The sky illuminates exterior faces. Walls and roof attenuate the sky indoors.
+    bool inside=abs(p.x)<5.99 && abs(p.z)<4.99 && p.y<4.94;
+    float daylight=weather==2?0.:(weather==1?.32:1.);
+    vec3 skyLight=weather==2?vec3(.065,.099,.19):vec3(.63,.72,.84);
+    vec3 ambient=skyLight*(.83+.17*n.y)*ao;
+    vec3 direction=normalize(vec3(.42,.68,-1.));
+    vec3 illumination;
+    if(inside){
+        float windowLight=1.-smoothstep(1.,7.,length(vec3(p.x*.7,p.y-2.4,p.z+4.8)));
+        ambient*=.22+.46*windowLight;
+        illumination=ambient+vec3(1,.91,.75)*sun*daylight*max(dot(n,direction),0.);
+        // Warm indirect bounce reaches the walls even at grazing angles.
+        {
+            vec3 delta=vec3(0,3.84,0)-p;
+            float diffuse=max(dot(n,normalize(delta)),0.);
+            illumination+=lampPower*vec3(1,.76,.47)*(.46+1.58*diffuse)/(1.+.082*dot(delta,delta));
+        }
+        illumination+=vec3(1,.51,.21)*warmth+vec3(1,.78,.39)*glow;
+    } else {
+        // The interior-only shadow map has no exterior roof or walls.
+        illumination=skyLight*(.69+.18*n.y)+vec3(1,.91,.76)*daylight*.64*max(dot(n,direction),0.);
+        if(p.x< -5.98){
+            vec3 torch=vec3(-6.88,2.61,sign(p.z)*1.76)-p;
+            illumination+=vec3(1,.46,.16)*(3.3+.16*sin(time*12.))*max(dot(n,normalize(torch)),0.)/(1.+2.*dot(torch,torch));
+        }
     }
-    vec3 lit=albedo*(ambient+vec3(1,.8,.5)*(sun*1.45*max(dot(n,normalize(vec3(.42,.68,-1))),0.)+glow+warmth));
+    vec3 lit=albedo*illumination;
     if(fabric==5){
         vec3 viewDir=normalize(eyePos-p);
         vec3 halfDir=normalize(viewDir+normalize(vec3(.65,.8,1.)));
         float sheen=pow(max(dot(n,halfDir),0.),16.);
-        lit+=vec3(.53,.78,.76)*(.62*sheen+.21*pow(1.-abs(dot(n,viewDir)),3.));
+        lit+=(.12+.5*daylight+(ceilingOn?.38:0.))*vec3(.53,.78,.76)*(.62*sheen+.21*pow(1.-abs(dot(n,viewDir)),3.));
     }
     pixel=vec4(pow(max(lit,vec3(0)),vec3(.83)),1);
 }
@@ -557,7 +582,7 @@ void drawFurniture(const glm::mat4& vp,float now,bool depth){
         glUseProgram(program);
         glUniformMatrix4fv(glGetUniformLocation(program,"vp"),1,GL_FALSE,&vp[0][0]);
         glUniform1f(glGetUniformLocation(program,"sashAngle"),sashAngle);
-        glUniform1i(glGetUniformLocation(program,"ceilingOn"),ceilingOn);
+        glUniform1f(glGetUniformLocation(program,"lampPower"),ceilingOn?1.f:0.f);
         glUniform1f(glGetUniformLocation(program,"time"),now);
         auto draw=[&](Box b, glm::mat4 parent){
             auto model=glm::scale(glm::translate(parent,b.center),b.size);
@@ -569,6 +594,11 @@ void drawFurniture(const glm::mat4& vp,float now,bool depth){
         for(auto& b:room){
             // The shadow camera is inside the shell. Exclude the roof and walls.
             if(depth && (b.center.y>4.4f || b.size.y>=4.8f || b.center.z<-4.79f)) continue;
+            if(b.fabric==-2 && !ceilingOn){
+                // Swap the emitting panel for an unlit opaque mesh in both passes.
+                draw({b.center,b.size,{.11,.124,.14}},glm::mat4(1));
+                continue;
+            }
             draw(b,glm::mat4(1));
         }
         for(float side:{-1.f,1.f}){
@@ -611,12 +641,13 @@ void drawFurniture(const glm::mat4& vp,float now,bool depth){
 }
 
 // Render the same pose into the shadow texture and then the shared scene.
-void drawRoom(const glm::mat4& vp,float now,vec3 eyePos=vec3(0,1.65,0)){
+void drawRoom(const glm::mat4& vp,float now,vec3 eyePos=vec3(0,1.65,0),unsigned weather=0){
         GLint viewport[4];
         glGetIntegerv(GL_VIEWPORT,viewport);
         auto lightVP=glm::ortho(-9.f,9.f,-9.f,9.f,.1f,35.f)*
             glm::lookAt(vec3(6.3,10.2,-15),vec3(0),vec3(0,1,0));
         glUseProgram(program);
+        glUniform1i(glGetUniformLocation(program,"weather"),weather);
         glUniform3fv(glGetUniformLocation(program,"eyePos"),1,&eyePos[0]);
         glUniformMatrix4fv(glGetUniformLocation(program,"lightVP"),1,GL_FALSE,&lightVP[0][0]);
         glUniform1i(glGetUniformLocation(program,"depthTex"),3);

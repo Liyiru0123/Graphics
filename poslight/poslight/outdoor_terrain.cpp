@@ -1,3 +1,4 @@
+#include "river_profile.h"
 #include "outdoor_terrain.h"
 
 #include <algorithm>
@@ -37,7 +38,7 @@ namespace
 
 OutdoorTerrain::OutdoorTerrain()
 {
-	regenerate(1u);
+	regenerate();
 }
 
 OutdoorTerrain::~OutdoorTerrain()
@@ -185,16 +186,31 @@ float OutdoorTerrain::sampleRawHeight(float x, float z) const
 		+ 0.20f * (detail - 0.5f);
 	// Bring the skyline into the player's walking range while leaving the
 	// cabin platform and the end of the doorway path in the meadow.
-	const float mountains = smoothStep((distance - 28.0f) / 34.0f);
+	const float mountains = smoothStep((distance - 26.0f) / 24.0f);
+    // Vary the silhouette from the window and west door, leaving a valley between peaks.
+    float skyline=0.f;
+    for(unsigned i=0;i<7;i++){
+        const unsigned bits=(noiseSeed_+i*0x9e3779b9u)*0x85ebca6bu;
+        const float angle=i*.897598f+float(bits&255u)*.0029f-.37f;
+        const float range=51.f+float((bits>>8)&255u)*.081f;
+        const float dx=x-range*std::sin(angle),dz=z+range*std::cos(angle);
+        const float radius=15.f+float((bits>>16)&255u)*.048f;
+        const float peak=6.f+float(bits>>24)*.061f;
+        skyline=std::max(skyline,peak*smoothStep(1.f-std::sqrt(dx*dx+dz*dz)/radius));
+    }
 	return cabinFloorY_ + meadow + mountains *
-		(1.8f * broad + 10.0f * mountainRidge + 1.2f * hills);
+		(skyline + 1.8f * broad + 8.0f * mountainRidge + 1.2f * hills);
 }
 
 float OutdoorTerrain::sampleHeight(float x, float z) const
 {
 	const float rawHeight = sampleRawHeight(x, z);
 	const float flatBlend = flatAreaBlend(x, z);
-	return mixFloat(rawHeight, cabinFloorY_, flatBlend);
+	const float meadow = mixFloat(rawHeight, cabinFloorY_, flatBlend);
+    const float bank = std::abs(z-river::centre(x,seed_))-river::width(x,seed_);
+    // Submerge the channel and raise a narrow lip above the waterline.
+    float bed = mixFloat(-.48f,.14f,smoothStep((bank+2.f)/2.55f));
+    return mixFloat(bed,meadow,smoothStep((bank-.55f)/6.f));
 }
 
 float OutdoorTerrain::valueNoise(float x, float z) const
@@ -268,6 +284,9 @@ void OutdoorTerrain::rebuildMesh()
 
 			const glm::vec2 texcoord(x * 0.06f, z * 0.06f);
 			glm::vec4 colour = colourForVertex(height, normal);
+            const float margin=std::abs(z-river::centre(x,seed_))-river::width(x,seed_);
+            const float shore=1.f-smoothStep((margin+.32f)/1.85f);
+            colour=glm::mix(colour,glm::vec4(.57f,.48f,.32f,1.f),shore);
 			vertices_.push_back({ glm::vec3(x, height, z), colour, normal, texcoord });
 		}
 	}

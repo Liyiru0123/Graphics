@@ -88,7 +88,9 @@ OutdoorVegetation aVegetation;
 OutdoorWater aWater;
 bool outdoorPreview = true;
 bool outdoorTextureEnabled = true;
-bool outdoorFogEnabled = true;
+enum class Weather : unsigned { Clear, Mist, Night };
+Weather weather=Weather::Clear;
+const char* weatherNames[]={"Clear","Mist","Night"};
 glm::vec3 outdoorCameraPosition(0.0f, 1.7f, -18.0f);
 float outdoorYaw = 3.14159265f;
 float outdoorPitch = -0.08f;
@@ -107,6 +109,12 @@ static void keepOutdoorCameraOnGround()
 	outdoorCameraPosition.z = std::max(-94.0f, std::min(94.0f, outdoorCameraPosition.z));
 	outdoorCameraPosition.y = aTerrain.getGroundHeight(
 		outdoorCameraPosition.x, outdoorCameraPosition.z) + 1.65f;
+}
+
+static void showCabinStatus(GLFWwindow* window){
+    std::string title=std::string("Mountain Cabin | L: Light ")+(cabin::ceilingOn?"ON":"OFF")
+        +" | G: Window "+(cabin::windowOpen?"open":"closed")+" | Y: "+weatherNames[unsigned(weather)]+" | R: Seed "+std::to_string(aTerrain.seed());
+    glfwSetWindowTitle(window,title.c_str());
 }
 
 static void resetOutdoorCamera()
@@ -189,8 +197,9 @@ void init(GLWrapper *glw)
 	aWater.initialiseGL();
 		// Start with a readable clear view. Y still enables the mist mode, and R
 		// can select a different weather state for a procedural demonstration.
-		outdoorFogEnabled = false;
+		weather=Weather::Clear;
 	resetOutdoorCamera();
+    showCabinStatus(glfwGetCurrentContext());
 	cout << "Outdoor terrain seed: " << aTerrain.seed() << endl;
 }
 
@@ -202,7 +211,7 @@ void display()
 	// but do not construct a projection or draw until a valid size returns.
 	if (!framebufferDrawable) return;
 	/* Define the background colour */
-	if (outdoorPreview && outdoorFogEnabled)
+	if (outdoorPreview && weather==Weather::Mist)
 		glClearColor(0.08f, 0.12f, 0.18f, 1.0f);
 	else if (outdoorPreview)
 		glClearColor(0.30f, 0.52f, 0.78f, 1.0f);
@@ -250,7 +259,7 @@ void display()
 	glUniform1ui(attenuationmodeID, attenuationmode);
 	glUniform1ui(fogmodeID, 0);
 	glUniform1f(fogdensityID, 0.015f);
-	glUniform3f(fogcolorID, 0.42f, 0.55f, 0.65f);
+	glUniform3f(fogcolorID, 0.78f, 0.85f, 0.89f);
 	glUniform1ui(texturemodeID, 0);
 	glUniform3f(tintID, 1.0f, 1.0f, 1.0f);
 	glUniform1i(terrainTextureID, 0);
@@ -298,7 +307,7 @@ void display()
 			vec3(0.0f, 1.0f, 0.0f));
 		const mat4 outdoorProjection = perspective(
 			radians(70.0f), aspect_ratio, 0.1f, 300.0f);
-		const vec4 outdoorLight = outdoorView * vec4(18.0f, 24.0f, 12.0f, 1.0f);
+		const vec4 outdoorLight = outdoorView * vec4(42.0f, 68.0f, -100.0f, 0.0f);
 		const mat4 outdoorModel(1.0f);
 		const mat3 outdoorNormals = transpose(inverse(mat3(outdoorView * outdoorModel)));
 
@@ -309,10 +318,17 @@ void display()
 		glUniformMatrix3fv(normalmatrixID, 1, GL_FALSE, value_ptr(outdoorNormals));
 		glUniform1ui(colourmodeID, 1);
 		glUniform1ui(attenuationmodeID, 0);
-		glUniform1ui(fogmodeID, outdoorFogEnabled ? 1u : 0u);
-		glUniform1f(fogdensityID, outdoorFogEnabled ? 0.012f : 0.0f);
-		glUniform3f(fogcolorID, 0.42f, 0.55f, 0.65f);
-		glUniform1ui(texturemodeID, outdoorTextureEnabled ? 1u : 0u);
+		glUniform1ui(fogmodeID, unsigned(weather));
+		glUniform1f(fogdensityID, weather==Weather::Mist ? 0.012f : 0.0f);
+		glUniform3f(fogcolorID, 0.78f, 0.85f, 0.89f);
+		// Full-screen sky, reconstructed from the current camera ray.
+        glUniform1f(glGetUniformLocation(program,"sceneTime"),float(glfwGetTime()));
+        glUniform1ui(texturemodeID,3u);
+        glBindVertexArray(cabin::vao);
+        glDisable(GL_DEPTH_TEST);
+        glDrawArrays(GL_TRIANGLES,0,3);
+        glEnable(GL_DEPTH_TEST);
+        glUniform1ui(texturemodeID, outdoorTextureEnabled ? 1u : 0u);
 		glUniform1i(terrainTextureID, 0);
 		glUniform2f(textureOffsetID, 0.0f, 0.0f);
 		aTerrain.draw();
@@ -330,7 +346,7 @@ void display()
 		for (const PlantInstance& plant : aVegetation.instances())
 			aVegetation.drawPlant(plant, outdoorView, modelID, normalmatrixID, tintID);
 
-        cabin::drawRoom(outdoorProjection * outdoorView, float(glfwGetTime()),outdoorCameraPosition);
+        cabin::drawRoom(outdoorProjection * outdoorView, float(glfwGetTime()),outdoorCameraPosition,unsigned(weather));
 
 		glUniform1ui(colourmodeID, colourmode);
 		glUniform1ui(attenuationmodeID, attenuationmode);
@@ -446,7 +462,17 @@ static void reshape(GLFWwindow* window, int w, int h)
 static void keyCallback(GLFWwindow* window, int key, int s, int action, int mods)
 {
 	/* Enable this call if you want to disable key responses to a held down key*/
-	if (action == GLFW_RELEASE) return;
+	static bool lightHeld=false;
+    if(key==GLFW_KEY_L){
+        if(action==GLFW_RELEASE) lightHeld=false;
+        else if(action==GLFW_PRESS && !lightHeld && outdoorPreview){
+            lightHeld=true;
+            cabin::ceilingOn=!cabin::ceilingOn;
+            showCabinStatus(window);
+        }
+        return;
+    }
+    if (action == GLFW_RELEASE) return;
 
 	if (key == GLFW_KEY_ESCAPE && action == GLFW_PRESS)
 		glfwSetWindowShouldClose(window, GL_TRUE);
@@ -456,18 +482,11 @@ static void keyCallback(GLFWwindow* window, int key, int s, int action, int mods
 	{
 		switch (key)
 		{
-        case GLFW_KEY_F2:
-        case GLFW_KEY_L:
-            if(outdoorPreview){
-                cabin::ceilingOn=!cabin::ceilingOn;
-                glfwSetWindowTitle(window,cabin::ceilingOn?"Mountain Cabin | Light ON":"Mountain Cabin | Light OFF");
-            }
-            break;
         case GLFW_KEY_G:
             if(outdoorPreview && std::abs(outdoorCameraPosition.x)<3.4f &&
                std::abs(outdoorCameraPosition.z+4.9f)<5.1f){
                 cabin::windowOpen=!cabin::windowOpen;
-                glfwSetWindowTitle(window,cabin::windowOpen?"Mountain Cabin | Window open":"Mountain Cabin | Window closed");
+                showCabinStatus(window);
             }
             break;
 		case GLFW_KEY_E:
@@ -515,7 +534,7 @@ static void keyCallback(GLFWwindow* window, int key, int s, int action, int mods
 				const std::uint32_t newSeed = aTerrain.regenerate();
 				aVegetation.generate(aTerrain, newSeed);
 				aWater.regenerate(aTerrain);
-				outdoorFogEnabled = (newSeed & 1u) != 0u;
+				showCabinStatus(window);
 				keepOutdoorCameraOnGround();
 				cout << "Outdoor terrain seed: " << newSeed << endl;
 			}
@@ -531,9 +550,10 @@ static void keyCallback(GLFWwindow* window, int key, int s, int action, int mods
 		case GLFW_KEY_Y:
 			if (outdoorPreview)
 			{
-				outdoorFogEnabled = !outdoorFogEnabled;
+				weather=static_cast<Weather>((unsigned(weather)+1)%3);
+                showCabinStatus(window);
 				cout << "Outdoor weather: "
-					<< (outdoorFogEnabled ? "mist" : "clear") << endl;
+					<< weatherNames[unsigned(weather)] << endl;
 			}
 			break;
 		}
@@ -639,8 +659,8 @@ int main(int argc, char* argv[])
 	     << "Light: A/D left/right, W/S up/down, Q/E depth\n"
 	     << "Camera: arrows orbit, Page Up/Down zoom, Home reset camera and light\n"
 	     << "Animation: =/+ faster, - slower, F reverse, Space pause/resume\n"
-         << "O outdoor preview, R new terrain, T texture, Y weather, Esc exit\n"
-         << "Cabin: WASD move, E door, G window, L/F2 ceiling light, mouse or arrows look, Home reset camera" << endl;
+         << "O outdoor preview, R new terrain, T texture, Y clear/mist/night, Esc exit\n"
+         << "Cabin: WASD move, E door, G window, L ceiling light, mouse or arrows look, Home reset camera" << endl;
     lastFrameTime = glfwGetTime();
 	glw->eventLoop();
 

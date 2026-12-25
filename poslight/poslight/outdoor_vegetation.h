@@ -53,6 +53,7 @@ private:
 	Mesh bushMesh_;
 	Mesh stemMesh_;
 	Mesh flowerMesh_;
+    Mesh meadowMesh_, reedMesh_;
 
 	bool isReserved(float x, float z) const;
 	void addPlants(const OutdoorTerrain& terrain, std::mt19937& random,

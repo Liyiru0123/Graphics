@@ -1,3 +1,4 @@
+#include "river_profile.h"
 #include "outdoor_vegetation.h"
 
 #include <chrono>
@@ -12,10 +13,7 @@ namespace
 {
 constexpr float Pi = 3.14159265358979323846f;
 
-float riverCenterX(float z)
-{
-	return 35.0f + 7.0f * std::sin(z * 0.045f) + 2.5f * std::sin(z * 0.13f + 1.1f);
-}
+
 
 void addVertex(std::vector<float>& vertices, const glm::vec3& position,
 	const glm::vec4& colour, const glm::vec3& normal)
@@ -105,7 +103,21 @@ std::uint32_t OutdoorVegetation::generate(const OutdoorTerrain& terrain, std::ui
 	addPlants(terrain, random, PlantKind::Tree, 64, 1.2f, 2.5f);
 	addPlants(terrain, random, PlantKind::Bush, 58, 0.55f, 1.15f);
 	addPlants(terrain, random, PlantKind::Flower, 120, 0.20f, 0.45f);
-	return seed_;
+	// Small drifts framing the approach and the river. Leave the path open.
+    std::uniform_real_distribution<float> offset(-1.f,1.f);
+    for(int i=0;i<54;i++){
+        float x=offset(random)*21.f;
+        float z=river::centre(x,seed_)+ (i%2?1.f:-1.f)*(river::width(x,seed_)+1.5f);
+        if(i<16){x=-7.f-i*1.27f;z=(i%2?1.f:-1.f)*5.3f;}
+        else if(i<31){x=offset(random)*12.f;z=-12.5f+offset(random)*1.65f;}
+        for(int j=0;j<4;j++){
+            float px=x+offset(random)*1.25f,pz=z+offset(random)*.84f;
+            if(isReserved(px,pz)) continue;
+            instances_.push_back({PlantKind::Flower,{px,terrain.getGroundHeight(px,pz),pz},
+                .56f+.19f*offset(random),offset(random)*3.14f});
+        }
+    }
+    return seed_;
 }
 
 bool OutdoorVegetation::isReserved(float x, float z) const
@@ -120,8 +132,8 @@ bool OutdoorVegetation::isReserved(float x, float z) const
 	const float spawnDistanceSquared = x * x + (z + 14.0f) * (z + 14.0f);
 	if (spawnDistanceSquared < 25.0f) return true;
 
-	// Leave a clear channel for the procedural stream on the east side.
-	return std::abs(x - riverCenterX(z)) < 3.0f;
+	// Leave a clear channel for the procedural stream in front of the window.
+	return std::abs(z-river::centre(x,seed_)) < river::width(x,seed_)+1.6f;
 }
 
 void OutdoorVegetation::addPlants(const OutdoorTerrain& terrain, std::mt19937& random,
@@ -219,6 +231,40 @@ void OutdoorVegetation::initialiseGL()
 		glm::vec4(0.14f, 0.45f, 0.07f, 1.0f)));
 	createMesh(flowerMesh_, makeLowPolyEllipsoid(glm::vec3(0.24f, 0.16f, 0.24f), 3, 8,
 		glm::vec4(0.92f, 0.40f, 0.08f, 1.0f)));
+    // Batch an entire tuft into one draw, including blades, stems and petals.
+    for(bool reed:{false,true}){
+        std::vector<float> tuft;
+        for(int i=0;i<19;i++){
+            float a=i*2.4f;
+            glm::vec3 dir(std::cos(a),0,std::sin(a)), right(-dir.z,0,dir.x);
+            glm::vec3 foot=dir*(i*.023f);
+            glm::vec3 tip=foot+dir*.24f+glm::vec3(0,(reed?1.1f:.49f)*(.68f+.32f*std::cos(a*3)),0);
+            glm::vec4 leaf(.27f+.1f*std::sin(a),.57f+.16f*std::cos(a),.13f,1);
+            addTriangle(tuft,foot-right*.056f,foot+right*.056f,tip,leaf);
+            addTriangle(tuft,foot+right*.056f,foot-right*.056f,tip,leaf);
+            if(i%4) continue;
+            glm::vec3 top=foot+glm::vec3(0,reed?1.28f:.58f+.16f*std::sin(a),0);
+            auto part=[&](glm::vec3 centre,glm::vec3 radii,glm::vec4 colour){
+                auto mesh=makeLowPolyEllipsoid(radii,3,6,colour);
+                for(size_t k=0;k<mesh.size();k+=10){
+                    mesh[k]+=centre.x;mesh[k+1]+=centre.y;mesh[k+2]+=centre.z;
+                }
+                tuft.insert(tuft.end(),mesh.begin(),mesh.end());
+            };
+            part((foot+top)*.5f,{.017f,top.y*.56f,.017f},leaf);
+            if(reed) part(top,{.054f,.19f,.054f},{.44,.22,.075,1});
+            else {
+                glm::vec4 petals=i%3==0?glm::vec4(.98,.94,.81,1):glm::vec4(.86,.39,.73,1);
+                for(int j=0;j<5;j++){
+                    float t=j*1.256637f;
+                    part(top+glm::vec3(.082f*cos(t),0,.082f*sin(t)),{.067,.046,.067},petals);
+                }
+                part(top+glm::vec3(0,.036,0),{.065,.042,.065},{1,.68,.06,1});
+            }
+        }
+        createMesh(reed?reedMesh_:meadowMesh_,tuft);
+    }
+
 }
 
 void OutdoorVegetation::drawPlant(const PlantInstance& plant, const glm::mat4& view,
@@ -243,7 +289,12 @@ void OutdoorVegetation::drawPlant(const PlantInstance& plant, const glm::mat4& v
 		glDrawArrays(GL_TRIANGLES, 0, mesh.vertexCount);
 	};
 
-	if (plant.kind == PlantKind::Tree)
+	if(plant.kind==PlantKind::Flower && s>.45f){
+        float distance=std::abs(plant.position.z-river::centre(plant.position.x,seed_));
+        bool reed=distance<river::width(plant.position.x,seed_)+2.42f;
+        drawMesh(reed?reedMesh_:meadowMesh_,glm::scale(base,glm::vec3(s)));
+    }
+    else if (plant.kind == PlantKind::Tree)
 	{
 		setTint(glm::vec3(0.92f, 0.78f, 0.62f));
 		drawMesh(trunkMesh_, glm::scale(glm::translate(base, glm::vec3(0.0f, 0.0f, 0.0f)),
