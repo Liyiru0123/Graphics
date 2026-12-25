@@ -14,7 +14,7 @@ class OutdoorWater
 public:
 	void regenerate(const OutdoorTerrain& terrain);
 	void initialiseGL();
-	void draw(GLuint texturemodeID) const;
+	void draw() const;
 
 private:
 	struct Vertex

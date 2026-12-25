@@ -63,7 +63,6 @@ private:
 	float valueNoise(float x, float z) const;
 	float latticeValue(int x, int z) const;
 	float flatAreaBlend(float x, float z) const;
-	glm::vec4 colourForVertex(float x, float z, float height,
-		const glm::vec3& normal) const;
+	glm::vec4 colourForVertex(float height, const glm::vec3& normal) const;
 	void rebuildMesh();
 };

@@ -198,12 +198,8 @@ float OutdoorTerrain::sampleRawHeight(float x, float z) const
         const float peak=6.f+float(bits>>24)*.061f;
         skyline=std::max(skyline,peak*smoothStep(1.f-std::sqrt(dx*dx+dz*dz)/radius));
     }
-	const float ridgeBand = std::exp(-((z + 78.0f) * (z + 78.0f)) / 720.0f);
-	const float ridgeProfile = 0.5f + 0.5f * std::sin(x * 0.105f
-		+ noiseSeed_ * 0.0000017f);
-	const float distantRidge = ridgeBand * (3.0f + 17.0f * ridgeProfile * ridgeProfile);
 	return cabinFloorY_ + meadow + mountains *
-        (skyline + 1.8f * broad + 8.0f * mountainRidge + 1.2f * hills) + distantRidge;
+		(skyline + 1.8f * broad + 8.0f * mountainRidge + 1.2f * hills);
 }
 
 float OutdoorTerrain::sampleHeight(float x, float z) const
@@ -248,38 +244,16 @@ float OutdoorTerrain::flatAreaBlend(float x, float z) const
 	return std::max(cabin, path);
 }
 
-glm::vec4 OutdoorTerrain::colourForVertex(float x, float z, float height,
-	const glm::vec3& normal) const
+glm::vec4 OutdoorTerrain::colourForVertex(float height, const glm::vec3& normal) const
 {
 	const float slope = 1.0f - clamp01(normal.y);
-	const glm::vec4 grass(0.12f, 0.32f, 0.09f, 1.0f);
-	const glm::vec4 meadow(0.20f, 0.46f, 0.13f, 1.0f);
-	const glm::vec4 dryGrass(0.34f, 0.40f, 0.16f, 1.0f);
-	const glm::vec4 rock(0.34f, 0.32f, 0.27f, 1.0f);
-	const glm::vec4 highRock(0.40f, 0.39f, 0.34f, 1.0f);
+	const glm::vec4 grass(0.16f, 0.42f, 0.12f, 1.0f);
+	const glm::vec4 highGrass(0.28f, 0.53f, 0.16f, 1.0f);
+	const glm::vec4 rock(0.34f, 0.32f, 0.28f, 1.0f);
 	const float heightMix = smoothStep((height - 5.0f) / 7.0f);
 	const float slopeMix = smoothStep((slope - 0.18f) / 0.35f);
-	const float broadVariation = 0.5f + 0.5f * std::sin(x * 0.045f
-		+ z * 0.032f + noiseSeed_ * 0.000002f);
-	const float dryMix = smoothStep((broadVariation - 0.48f) / 0.42f) * 0.34f;
-	const float riverDistance = std::abs(z-river::centre(x,seed_));
-	const float riverMeadowMix = 1.0f - smoothStep(riverDistance / 10.0f);
-	glm::vec4 colour = grass * (1.0f - heightMix) + meadow * heightMix;
-	colour = colour * (1.0f - dryMix) + dryGrass * dryMix;
-	colour = colour * (1.0f - riverMeadowMix * 0.20f)
-		+ meadow * (riverMeadowMix * 0.20f);
-	const float mountainRockMix = smoothStep((height - 9.0f) / 6.0f);
-	colour = colour * (1.0f - mountainRockMix * 0.38f)
-		+ highRock * (mountainRockMix * 0.38f);
-	colour = colour * (1.0f - slopeMix) + rock * slopeMix;
-
-	// Store a smooth wet-bank mask in the otherwise unused vertex alpha. The
-	// outdoor fragment shader uses this to blend damp soil into the grass near
-	// the recessed stream, while the water surface itself remains independent.
-	const float bankDistance = std::abs(z-river::centre(x,seed_));
-	const float wetBank = 1.0f - smoothStep((bankDistance - river::width(x,seed_)) / 4.8f);
-	colour.a = wetBank;
-	return colour;
+	const glm::vec4 colour = grass * (1.0f - heightMix) + highGrass * heightMix;
+	return colour * (1.0f - slopeMix) + rock * slopeMix;
 }
 
 void OutdoorTerrain::rebuildMesh()
@@ -309,7 +283,7 @@ void OutdoorTerrain::rebuildMesh()
 				heightBack - heightFront));
 
 			const glm::vec2 texcoord(x * 0.06f, z * 0.06f);
-			glm::vec4 colour = colourForVertex(x, z, height, normal);
+			glm::vec4 colour = colourForVertex(height, normal);
             const float margin=std::abs(z-river::centre(x,seed_))-river::width(x,seed_);
             const float shore=1.f-smoothStep((margin+.32f)/1.85f);
             colour=glm::mix(colour,glm::vec4(.57f,.48f,.32f,1.f),shore);

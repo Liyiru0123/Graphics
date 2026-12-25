@@ -22,12 +22,11 @@ void OutdoorWater::regenerate(const OutdoorTerrain& terrain)
         float x=-90.f+i*.5f;
         for(float side:{-1.f,1.f}){
             float z=river::centre(x,terrain.seed())+side*river::width(x,terrain.seed());
-            float tone=.92f+.08f*std::sin(x*.19f);
-            vertices_.push_back({glm::vec3(x,.014f,z),glm::vec4(.055f*tone,.30f*tone,.46f*tone,1.f),
+            vertices_.push_back({glm::vec3(x,.014f,z),glm::vec4(1.f),
                 glm::vec3(0,1,0),glm::vec2(.5f+.5f*side,x*.26f)});
         }
     }
-    vertexCount_=static_cast<GLsizei>(vertices_.size());
+    vertexCount_ = static_cast<GLsizei>(vertices_.size());
 
 	if (glInitialised_)
 	{
@@ -61,6 +60,7 @@ void OutdoorWater::initialiseGL()
 	glEnableVertexAttribArray(3);
 	glVertexAttribPointer(3, 2, GL_FLOAT, GL_FALSE, sizeof(Vertex),
 		reinterpret_cast<const void*>(offsetof(Vertex, texcoord)));
+
 	rebuildTexture();
 	glBindVertexArray(0);
 	glInitialised_ = true;
@@ -95,17 +95,13 @@ void OutdoorWater::rebuildTexture()
 	glBindTexture(GL_TEXTURE_2D, 0);
 }
 
-void OutdoorWater::draw(GLuint texturemodeID) const
+void OutdoorWater::draw() const
 {
 	if (!glInitialised_ || vertexCount_ == 0) return;
-	// The terrain now supplies the recessed river banks. Drawing the old
-	// detached bank ribbons made the stream read as a painted road.
-	glUniform1ui(texturemodeID, 2u);
 	glBindVertexArray(vao_);
 	glActiveTexture(GL_TEXTURE0);
 	glBindTexture(GL_TEXTURE_2D, texture_);
 	glDrawArrays(GL_TRIANGLE_STRIP, 0, vertexCount_);
 	glBindTexture(GL_TEXTURE_2D, 0);
-	glUniform1ui(texturemodeID, 0u);
 	glBindVertexArray(0);
 }
