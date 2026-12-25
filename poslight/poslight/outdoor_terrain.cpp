@@ -186,8 +186,16 @@ float OutdoorTerrain::sampleRawHeight(float x, float z) const
 	// Bring the skyline into the player's walking range while leaving the
 	// cabin platform and the end of the doorway path in the meadow.
 	const float mountains = smoothStep((distance - 28.0f) / 34.0f);
+	// Add a deliberate far ridge behind the cabin. The broad noise keeps its
+	// height varied while the sinusoidal profile gives the skyline a few clear
+	// peaks that remain visible from the meadow.
+	const float ridgeBand = std::exp(-((z + 78.0f) * (z + 78.0f)) / 720.0f);
+	const float ridgeProfile = 0.5f + 0.5f * std::sin(x * 0.105f
+		+ noiseSeed_ * 0.0000017f);
+	const float distantRidge = ridgeBand * (3.0f + 17.0f * ridgeProfile * ridgeProfile);
 	return cabinFloorY_ + meadow + mountains *
-		(1.8f * broad + 10.0f * mountainRidge + 1.2f * hills);
+		(1.8f * broad + 16.0f * mountainRidge + 1.2f * hills)
+		+ distantRidge;
 }
 
 float OutdoorTerrain::sampleHeight(float x, float z) const

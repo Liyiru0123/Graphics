@@ -161,10 +161,10 @@ std::uint32_t OutdoorVegetation::generate(const OutdoorTerrain& terrain, std::ui
 
 	// Keep the numbers moderate while the renderer is being integrated. They
 	// can later be replaced by instanced drawing without changing this API.
-	addPlants(terrain, random, PlantKind::Tree, 55, 1.2f, 2.4f);
-	addPlants(terrain, random, PlantKind::Bush, 38, 0.60f, 1.15f);
-	addPlants(terrain, random, PlantKind::Flower, 90, 0.20f, 0.45f);
-	addPlants(terrain, random, PlantKind::Grass, 180, 0.35f, 0.75f);
+	addPlants(terrain, random, PlantKind::Tree, 45, 1.0f, 2.0f);
+	addPlants(terrain, random, PlantKind::Bush, 55, 0.55f, 1.25f);
+	addPlants(terrain, random, PlantKind::Flower, 120, 0.20f, 0.48f);
+	addPlants(terrain, random, PlantKind::Grass, 420, 0.42f, 0.90f);
 	return seed_;
 }
 
@@ -191,9 +191,9 @@ void OutdoorVegetation::addPlants(const OutdoorTerrain& terrain, std::mt19937& r
 	std::uniform_real_distribution<float> scale(minScale, maxScale);
 	std::uniform_real_distribution<float> rotation(0.0f, 6.28318530718f);
 	const int clusterCount = kind == PlantKind::Tree ? 9
-		: (kind == PlantKind::Bush ? 12 : (kind == PlantKind::Flower ? 16 : 24));
-	const float clusterSpread = kind == PlantKind::Tree ? 15.0f
-		: (kind == PlantKind::Bush ? 9.0f : (kind == PlantKind::Flower ? 6.0f : 4.0f));
+		: (kind == PlantKind::Bush ? 14 : (kind == PlantKind::Flower ? 18 : 30));
+	const float clusterSpread = kind == PlantKind::Tree ? 17.0f
+		: (kind == PlantKind::Bush ? 8.0f : (kind == PlantKind::Flower ? 6.0f : 4.5f));
 	std::normal_distribution<float> clusterOffset(0.0f, clusterSpread);
 	std::uniform_int_distribution<int> clusterIndex(0, clusterCount - 1);
 	std::vector<glm::vec2> clusterCentres;
@@ -274,19 +274,19 @@ void OutdoorVegetation::initialiseGL()
 	createMesh(stemMesh_, makeCylinder(0.10f, 1.0f, 6,
 		glm::vec4(0.16f, 0.48f, 0.08f, 1.0f)));
 	createMesh(canopyMesh_, makeTreeCanopy(glm::vec4(0.08f, 0.38f, 0.06f, 1.0f)));
-	createMesh(bushMesh_, makeLowPolyEllipsoid(glm::vec3(0.82f, 0.58f, 0.82f), 4, 10,
+	createMesh(bushMesh_, makeLowPolyEllipsoid(glm::vec3(0.82f, 0.72f, 0.82f), 5, 10,
 		glm::vec4(0.14f, 0.45f, 0.07f, 1.0f)));
 	createMesh(flowerMesh_, makeLowPolyEllipsoid(glm::vec3(0.24f, 0.16f, 0.24f), 3, 8,
 		glm::vec4(0.92f, 0.40f, 0.08f, 1.0f)));
 	std::vector<float> grassVertices;
-	const glm::vec4 grassColour(0.18f, 0.58f, 0.10f, 1.0f);
-	for (int blade = 0; blade < 3; ++blade)
+	const glm::vec4 grassColour(0.16f, 0.52f, 0.08f, 1.0f);
+	for (int blade = 0; blade < 4; ++blade)
 	{
-		const float a = 2.0943951f * static_cast<float>(blade);
-		const glm::vec3 side(std::cos(a) * 0.06f, 0.0f, std::sin(a) * 0.06f);
+		const float a = 1.5707963f * static_cast<float>(blade);
+		const glm::vec3 side(std::cos(a) * 0.045f, 0.0f, std::sin(a) * 0.045f);
 		const glm::vec3 base(0.0f, 0.0f, 0.0f);
-		const glm::vec3 tip(std::cos(a + 0.25f) * 0.11f, 0.52f,
-			std::sin(a + 0.25f) * 0.11f);
+		const glm::vec3 tip(std::cos(a + 0.25f) * 0.10f, 0.78f,
+			std::sin(a + 0.25f) * 0.10f);
 		addTriangle(grassVertices, base - side, base + side, tip, grassColour);
 		addTriangle(grassVertices, base + side, base - side, tip, grassColour);
 	}
@@ -337,15 +337,15 @@ void OutdoorVegetation::drawPlant(const PlantInstance& plant, const glm::mat4& v
 	}
 	else if (plant.kind == PlantKind::Bush)
 	{
-		setTint(glm::vec3(0.72f + 0.22f * tone, 0.86f + 0.18f * tone,
-			0.52f + 0.24f * tone));
-		// Lift the mesh above the ground and use two overlapping lobes so it
-		// reads as a shrub instead of a half-buried low-poly rock.
+		setTint(glm::vec3(0.42f + 0.14f * tone, 0.64f + 0.16f * tone,
+			0.22f + 0.10f * tone));
+		// A low central dome and one offset lobe give the shrub a readable
+		// silhouette without creating a pile of disconnected rocks.
 		drawMesh(bushMesh_, glm::scale(glm::translate(base,
-			glm::vec3(0.0f, 0.42f * s, 0.0f)), glm::vec3(s, s, s)));
+			glm::vec3(0.0f, 0.50f * s, 0.0f)), glm::vec3(s, s, s)));
 		drawMesh(bushMesh_, glm::scale(glm::translate(base,
-			glm::vec3(0.38f * s, 0.52f * s, 0.15f * s)),
-			glm::vec3(0.72f * s, 0.78f * s, 0.72f * s)));
+			glm::vec3(0.34f * s, 0.68f * s, 0.12f * s)),
+			glm::vec3(0.64f * s, 0.78f * s, 0.64f * s)));
 	}
 	else
 	{

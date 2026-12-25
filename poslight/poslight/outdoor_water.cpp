@@ -18,9 +18,15 @@ float riverCenterX(float z)
 void OutdoorWater::regenerate(const OutdoorTerrain& terrain)
 {
 	vertices_.clear();
+	bankVertices_.clear();
 	constexpr int segmentCount = 90;
-	constexpr float halfWidth = 1.9f;
+	constexpr float bankWidth = 0.82f;
 	vertices_.reserve(static_cast<std::size_t>(segmentCount + 1) * 2);
+	bankVertices_.reserve(static_cast<std::size_t>(segmentCount + 1) * 2);
+	std::vector<Vertex> leftBankVertices;
+	std::vector<Vertex> rightBankVertices;
+	leftBankVertices.reserve(static_cast<std::size_t>(segmentCount + 1));
+	rightBankVertices.reserve(static_cast<std::size_t>(segmentCount + 1));
 
 	for (int segment = 0; segment <= segmentCount; ++segment)
 	{
@@ -29,6 +35,8 @@ void OutdoorWater::regenerate(const OutdoorTerrain& terrain)
 		const float nextX = riverCenterX(std::min(90.0f, z + 1.0f));
 		const glm::vec3 tangent(nextX - x, 0.0f, 1.0f);
 		const glm::vec3 side = glm::normalize(glm::cross(glm::vec3(0.0f, 1.0f, 0.0f), tangent));
+		const float halfWidth = 1.55f + 0.38f *
+			(0.5f + 0.5f * std::sin(z * 0.075f + 1.4f));
 		const float leftX = x - side.x * halfWidth;
 		const float leftZ = z - side.z * halfWidth;
 		const float rightX = x + side.x * halfWidth;
@@ -36,16 +44,50 @@ void OutdoorWater::regenerate(const OutdoorTerrain& terrain)
 		const float leftY = terrain.getGroundHeight(leftX, leftZ) + 0.10f;
 		const float rightY = terrain.getGroundHeight(rightX, rightZ) + 0.10f;
 		const float v = static_cast<float>(segment) * 0.18f;
+		const float waterTone = 0.92f + 0.08f * std::sin(z * 0.19f);
 		vertices_.push_back({
 			glm::vec3(leftX, leftY, leftZ),
-			glm::vec4(0.08f, 0.38f, 0.52f, 1.0f),
+			glm::vec4(0.055f * waterTone, 0.30f * waterTone,
+				0.46f * waterTone, 1.0f),
 			glm::vec3(0.0f, 1.0f, 0.0f), glm::vec2(0.0f, v) });
 		vertices_.push_back({
 			glm::vec3(rightX, rightY, rightZ),
-			glm::vec4(0.08f, 0.38f, 0.52f, 1.0f),
+			glm::vec4(0.055f * waterTone, 0.30f * waterTone,
+				0.46f * waterTone, 1.0f),
+			glm::vec3(0.0f, 1.0f, 0.0f), glm::vec2(1.0f, v) });
+
+		const float outerWidth = halfWidth + bankWidth;
+		const float outerLeftX = x - side.x * outerWidth;
+		const float outerLeftZ = z - side.z * outerWidth;
+		const float outerRightX = x + side.x * outerWidth;
+		const float outerRightZ = z + side.z * outerWidth;
+		const float innerBankWidth = halfWidth + 0.12f;
+		const float innerLeftX = x - side.x * innerBankWidth;
+		const float innerLeftZ = z - side.z * innerBankWidth;
+		const float innerRightX = x + side.x * innerBankWidth;
+		const float innerRightZ = z + side.z * innerBankWidth;
+		const float bankLeftY = terrain.getGroundHeight(outerLeftX, outerLeftZ) + 0.035f;
+		const float bankRightY = terrain.getGroundHeight(outerRightX, outerRightZ) + 0.035f;
+		const float innerLeftY = terrain.getGroundHeight(innerLeftX, innerLeftZ) + 0.045f;
+		const float innerRightY = terrain.getGroundHeight(innerRightX, innerRightZ) + 0.045f;
+		const glm::vec4 bankColour(0.20f, 0.25f, 0.13f, 1.0f);
+		leftBankVertices.push_back({
+			glm::vec3(innerLeftX, innerLeftY, innerLeftZ), bankColour,
+			glm::vec3(0.0f, 1.0f, 0.0f), glm::vec2(0.0f, v) });
+		leftBankVertices.push_back({
+			glm::vec3(outerLeftX, bankLeftY, outerLeftZ), bankColour,
+			glm::vec3(0.0f, 1.0f, 0.0f), glm::vec2(0.0f, v) });
+		rightBankVertices.push_back({
+			glm::vec3(innerRightX, innerRightY, innerRightZ), bankColour,
+			glm::vec3(0.0f, 1.0f, 0.0f), glm::vec2(1.0f, v) });
+		rightBankVertices.push_back({
+			glm::vec3(outerRightX, bankRightY, outerRightZ), bankColour,
 			glm::vec3(0.0f, 1.0f, 0.0f), glm::vec2(1.0f, v) });
 	}
+	bankVertices_.insert(bankVertices_.end(), leftBankVertices.begin(), leftBankVertices.end());
+	bankVertices_.insert(bankVertices_.end(), rightBankVertices.begin(), rightBankVertices.end());
 	vertexCount_ = static_cast<GLsizei>(vertices_.size());
+	bankVertexCount_ = static_cast<GLsizei>(bankVertices_.size());
 
 	if (glInitialised_)
 	{
@@ -54,6 +96,11 @@ void OutdoorWater::regenerate(const OutdoorTerrain& terrain)
 		glBufferData(GL_ARRAY_BUFFER,
 			static_cast<GLsizeiptr>(vertices_.size() * sizeof(Vertex)),
 			vertices_.data(), GL_DYNAMIC_DRAW);
+		glBindVertexArray(bankVao_);
+		glBindBuffer(GL_ARRAY_BUFFER, bankVertexBuffer_);
+		glBufferData(GL_ARRAY_BUFFER,
+			static_cast<GLsizeiptr>(bankVertices_.size() * sizeof(Vertex)),
+			bankVertices_.data(), GL_DYNAMIC_DRAW);
 	}
 }
 
@@ -62,11 +109,30 @@ void OutdoorWater::initialiseGL()
 	if (glInitialised_) return;
 	glGenVertexArrays(1, &vao_);
 	glGenBuffers(1, &vertexBuffer_);
+	glGenVertexArrays(1, &bankVao_);
+	glGenBuffers(1, &bankVertexBuffer_);
 	glBindVertexArray(vao_);
 	glBindBuffer(GL_ARRAY_BUFFER, vertexBuffer_);
 	glBufferData(GL_ARRAY_BUFFER,
 		static_cast<GLsizeiptr>(vertices_.size() * sizeof(Vertex)),
 		vertices_.data(), GL_DYNAMIC_DRAW);
+	glEnableVertexAttribArray(0);
+	glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, sizeof(Vertex),
+		reinterpret_cast<const void*>(offsetof(Vertex, position)));
+	glEnableVertexAttribArray(1);
+	glVertexAttribPointer(1, 4, GL_FLOAT, GL_FALSE, sizeof(Vertex),
+		reinterpret_cast<const void*>(offsetof(Vertex, colour)));
+	glEnableVertexAttribArray(2);
+	glVertexAttribPointer(2, 3, GL_FLOAT, GL_FALSE, sizeof(Vertex),
+		reinterpret_cast<const void*>(offsetof(Vertex, normal)));
+	glEnableVertexAttribArray(3);
+	glVertexAttribPointer(3, 2, GL_FLOAT, GL_FALSE, sizeof(Vertex),
+		reinterpret_cast<const void*>(offsetof(Vertex, texcoord)));
+	glBindVertexArray(bankVao_);
+	glBindBuffer(GL_ARRAY_BUFFER, bankVertexBuffer_);
+	glBufferData(GL_ARRAY_BUFFER,
+		static_cast<GLsizeiptr>(bankVertices_.size() * sizeof(Vertex)),
+		bankVertices_.data(), GL_DYNAMIC_DRAW);
 	glEnableVertexAttribArray(0);
 	glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, sizeof(Vertex),
 		reinterpret_cast<const void*>(offsetof(Vertex, position)));
@@ -114,13 +180,20 @@ void OutdoorWater::rebuildTexture()
 	glBindTexture(GL_TEXTURE_2D, 0);
 }
 
-void OutdoorWater::draw() const
+void OutdoorWater::draw(GLuint texturemodeID) const
 {
 	if (!glInitialised_ || vertexCount_ == 0) return;
+	glUniform1ui(texturemodeID, 0u);
+	glBindVertexArray(bankVao_);
+	const GLsizei bankStripCount = bankVertexCount_ / 2;
+	glDrawArrays(GL_TRIANGLE_STRIP, 0, bankStripCount);
+	glDrawArrays(GL_TRIANGLE_STRIP, bankStripCount, bankStripCount);
+	glUniform1ui(texturemodeID, 2u);
 	glBindVertexArray(vao_);
 	glActiveTexture(GL_TEXTURE0);
 	glBindTexture(GL_TEXTURE_2D, texture_);
 	glDrawArrays(GL_TRIANGLE_STRIP, 0, vertexCount_);
 	glBindTexture(GL_TEXTURE_2D, 0);
+	glUniform1ui(texturemodeID, 0u);
 	glBindVertexArray(0);
 }

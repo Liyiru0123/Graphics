@@ -323,7 +323,7 @@ void display()
 		glUniform1ui(texturemodeID, 2u);
 		glUniform2f(textureOffsetID, 0.0f,
 			static_cast<float>(std::fmod(glfwGetTime() * 0.035, 1.0)));
-		aWater.draw();
+		aWater.draw(texturemodeID);
 		glUniform2f(textureOffsetID, 0.0f, 0.0f);
 
 		glUniform1ui(texturemodeID, 0);
