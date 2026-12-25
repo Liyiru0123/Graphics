@@ -27,6 +27,7 @@ uniform uint fogmode;
 uniform float fogdensity;
 uniform uint texturemode;
 uniform sampler2D terrainTexture;
+uniform vec2 textureOffset;
 
 // Global constants (for this vertex shader)
 vec3 specular_albedo = vec3(1.0, 0.8, 0.6);
@@ -45,9 +46,9 @@ void main()
 		diffuse_albedo = colour;
 	else
 		diffuse_albedo = vec4(1.0, 0, 0, 1.0);
-	ftexcoord = texcoord;
+	ftexcoord = texcoord + textureOffset;
 	if (texturemode == 1)
-		diffuse_albedo.xyz *= texture(terrainTexture, texcoord).xyz;
+		diffuse_albedo.xyz *= texture(terrainTexture, texcoord + textureOffset).xyz;
 
 	vec3 ambient = diffuse_albedo.xyz *0.2;
 

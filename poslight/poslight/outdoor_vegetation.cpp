@@ -12,6 +12,11 @@ namespace
 {
 constexpr float Pi = 3.14159265358979323846f;
 
+float riverCenterX(float z)
+{
+	return 35.0f + 7.0f * std::sin(z * 0.045f) + 2.5f * std::sin(z * 0.13f + 1.1f);
+}
+
 void addVertex(std::vector<float>& vertices, const glm::vec3& position,
 	const glm::vec4& colour, const glm::vec3& normal)
 {
@@ -113,7 +118,10 @@ bool OutdoorVegetation::isReserved(float x, float z) const
 
 	// Keep the player spawn area clear even if the cabin is later resized.
 	const float spawnDistanceSquared = x * x + (z + 14.0f) * (z + 14.0f);
-	return spawnDistanceSquared < 25.0f;
+	if (spawnDistanceSquared < 25.0f) return true;
+
+	// Leave a clear channel for the procedural stream on the east side.
+	return std::abs(x - riverCenterX(z)) < 3.0f;
 }
 
 void OutdoorVegetation::addPlants(const OutdoorTerrain& terrain, std::mt19937& random,
@@ -133,9 +141,12 @@ void OutdoorVegetation::addPlants(const OutdoorTerrain& terrain, std::mt19937& r
 		if (isReserved(x, z)) continue;
 
 		const float groundHeight = terrain.getGroundHeight(x, z);
+		const float slopeUp = terrain.getGroundNormal(x, z).y;
 		// Avoid placing low vegetation on the steepest high mountain areas. The
 		// terrain module still owns the final height query.
 		if (kind != PlantKind::Tree && groundHeight > 13.0f) continue;
+		if (kind == PlantKind::Tree && slopeUp < 0.62f) continue;
+		if (kind != PlantKind::Tree && slopeUp < 0.78f) continue;
 
 		instances_.push_back({ kind, glm::vec3(x, groundHeight, z), scale(random), rotation(random) });
 		++accepted;

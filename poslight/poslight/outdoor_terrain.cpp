@@ -158,6 +158,20 @@ float OutdoorTerrain::getGroundHeight(float x, float z) const
 	return sampleHeight(x, z);
 }
 
+glm::vec3 OutdoorTerrain::getGroundNormal(float x, float z) const
+{
+	const float spacing = (2.0f * extent_) / static_cast<float>(gridResolution_);
+	const float sampleStep = std::max(0.05f, spacing * 0.5f);
+	const float heightLeft = sampleHeight(x - sampleStep, z);
+	const float heightRight = sampleHeight(x + sampleStep, z);
+	const float heightBack = sampleHeight(x, z - sampleStep);
+	const float heightFront = sampleHeight(x, z + sampleStep);
+	return glm::normalize(glm::vec3(
+		heightLeft - heightRight,
+		2.0f * sampleStep,
+		heightBack - heightFront));
+}
+
 float OutdoorTerrain::sampleRawHeight(float x, float z) const
 {
 	const float broad = valueNoise(x * 0.025f, z * 0.025f);
