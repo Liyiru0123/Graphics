@@ -81,7 +81,7 @@ Cube aCube;
 Wedge aWedge;
 OutdoorTerrain aTerrain;
 OutdoorVegetation aVegetation;
-bool outdoorPreview = false;
+bool outdoorPreview = true;
 
 using namespace std;
 using namespace glm;
@@ -153,7 +153,10 @@ void display()
 	// but do not construct a projection or draw until a valid size returns.
 	if (!framebufferDrawable) return;
 	/* Define the background colour */
-	glClearColor(0.0f, 0.0f, 0.0f, 1.0f);
+	if (outdoorPreview)
+		glClearColor(0.08f, 0.12f, 0.18f, 1.0f);
+	else
+		glClearColor(0.0f, 0.0f, 0.0f, 1.0f);
 
 	/* Clear the colour and frame buffers */
 	glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
@@ -202,6 +205,7 @@ void display()
 	// generated outdoor terrain without removing the Assignment 1 scene.
 	if (outdoorPreview)
 	{
+		glDisable(GL_CULL_FACE);
 		const mat4 outdoorView = lookAt(
 			vec3(24.0f, 18.0f, 24.0f),
 			vec3(0.0f, 0.0f, 0.0f),
