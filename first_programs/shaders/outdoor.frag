@@ -94,5 +94,9 @@ void main()
 		float fogFactor = exp(-pow(length(vViewPosition) * fogdensity, 2.0));
 		lit = mix(fogcolor, lit, fogFactor);
 	}
-	outputColor = vec4(max(lit, vec3(0.0)), 1.0);
+	if(fogmode==2u){
+        lit*=materialMode==1u?vec3(.27,.47,.73):vec3(.135,.205,.37);
+        lit=mix(lit,vec3(.119,.168,.251),smoothstep(14.,110.,length(vViewPosition))*.75);
+    }
+    outputColor = vec4(max(lit, vec3(0.0)), 1.0);
 }

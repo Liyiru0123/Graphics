@@ -54,6 +54,7 @@ private:
 	Mesh bushMesh_;
 	Mesh stemMesh_;
 	Mesh flowerMesh_;
+    Mesh meadowMesh_, reedMesh_;
 	Mesh grassMesh_;
 
 	bool isReserved(float x, float z) const;

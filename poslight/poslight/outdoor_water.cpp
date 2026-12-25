@@ -1,3 +1,4 @@
+#include "river_profile.h"
 #include "outdoor_water.h"
 
 #include <algorithm>
@@ -9,50 +10,24 @@ namespace
 {
 constexpr float Pi = 3.14159265358979323846f;
 
-float riverCenterX(float z)
-{
-	return 35.0f + 7.0f * std::sin(z * 0.045f) + 2.5f * std::sin(z * 0.13f + 1.1f);
-}
+
 }
 
 void OutdoorWater::regenerate(const OutdoorTerrain& terrain)
 {
 	vertices_.clear();
-	constexpr int segmentCount = 90;
-	vertices_.reserve(static_cast<std::size_t>(segmentCount + 1) * 2);
-
-	for (int segment = 0; segment <= segmentCount; ++segment)
-	{
-		const float z = -90.0f + 180.0f * static_cast<float>(segment) / segmentCount;
-		const float x = riverCenterX(z);
-		const float nextX = riverCenterX(std::min(90.0f, z + 1.0f));
-		const glm::vec3 tangent(nextX - x, 0.0f, 1.0f);
-		const glm::vec3 side = glm::normalize(glm::cross(glm::vec3(0.0f, 1.0f, 0.0f), tangent));
-		const float leftWidth = 1.25f + 0.32f * std::sin(z * 0.085f + 0.6f)
-			+ 0.16f * std::sin(z * 0.21f);
-		const float rightWidth = 1.55f + 0.42f * std::sin(z * 0.067f + 2.1f)
-			+ 0.12f * std::sin(z * 0.18f + 0.4f);
-		const float leftX = x - side.x * leftWidth;
-		const float leftZ = z - side.z * leftWidth;
-		const float rightX = x + side.x * rightWidth;
-		const float rightZ = z + side.z * rightWidth;
-		const float leftY = terrain.getGroundHeight(leftX, leftZ) + 0.10f;
-		const float rightY = terrain.getGroundHeight(rightX, rightZ) + 0.10f;
-		const float v = static_cast<float>(segment) * 0.18f;
-		const float waterTone = 0.92f + 0.08f * std::sin(z * 0.19f);
-		vertices_.push_back({
-			glm::vec3(leftX, leftY, leftZ),
-			glm::vec4(0.055f * waterTone, 0.30f * waterTone,
-				0.46f * waterTone, 1.0f),
-			glm::vec3(0.0f, 1.0f, 0.0f), glm::vec2(0.0f, v) });
-		vertices_.push_back({
-			glm::vec3(rightX, rightY, rightZ),
-			glm::vec4(0.055f * waterTone, 0.30f * waterTone,
-				0.46f * waterTone, 1.0f),
-			glm::vec3(0.0f, 1.0f, 0.0f), glm::vec2(1.0f, v) });
-
-	}
-	vertexCount_ = static_cast<GLsizei>(vertices_.size());
+	constexpr int segmentCount = 360;
+    vertices_.reserve((segmentCount+1)*2);
+    for(int i=0;i<=segmentCount;i++){
+        float x=-90.f+i*.5f;
+        for(float side:{-1.f,1.f}){
+            float z=river::centre(x,terrain.seed())+side*river::width(x,terrain.seed());
+            float tone=.92f+.08f*std::sin(x*.19f);
+            vertices_.push_back({glm::vec3(x,.014f,z),glm::vec4(.055f*tone,.30f*tone,.46f*tone,1.f),
+                glm::vec3(0,1,0),glm::vec2(.5f+.5f*side,x*.26f)});
+        }
+    }
+    vertexCount_=static_cast<GLsizei>(vertices_.size());
 
 	if (glInitialised_)
 	{
